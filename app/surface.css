@@ -1,0 +1,176 @@
+/* The homepage (Surface.tsx): the ask is the main thing. Who he is in one line, "What are you curious about?"
+   large, one field and three suggestions; under it the case studies, each a large recording that plays while
+   it's on screen. Paper, near-black ink, one deep teal for the ask button. One face (Geist), five sizes. No
+   gradients, rules, shadows at rest, glass or labels. */
+.sf {
+  --bg: #f6f6f4;
+  --surface: #ebebe7;
+  --white: #ffffff;
+  --ink: #141414;
+  --muted: #5c5c58;
+  --accent: #06525c;
+  --accent-ink: #f6f6f4;
+  --step-small: clamp(0.8125rem, 0.79rem + 0.1vw, 0.875rem);
+  --step-body: clamp(1.0625rem, 1rem + 0.25vw, 1.1875rem);
+  --step-lead: clamp(1.25rem, 1.1rem + 0.7vw, 1.625rem);
+  --step-head: clamp(2rem, 1.3rem + 2.4vw, 3.5rem);
+  --step-display: clamp(3.5rem, 1.6rem + 5.2vw, 6.75rem);
+  --pad: clamp(20px, 3.6vw, 56px);
+  --ease: cubic-bezier(0.23, 1, 0.32, 1);
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: var(--step-body);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+}
+html:has(.sf), html:has(.sf) body { background: #f6f6f4; }
+.sf ::selection { background: var(--accent); color: var(--accent-ink); }
+.sf a { color: inherit; text-decoration: none; }
+.sf button { font: inherit; color: inherit; }
+.sf a:focus-visible, .sf button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 2px; }
+
+.sf-wrap { max-width: 1240px; margin: 0 auto; }
+
+/* the top bar: the mark, two links, and the date, which is the time machine */
+.sf-top { display: flex; align-items: center; justify-content: space-between; gap: 24px; height: 88px; padding: 0 var(--pad); }
+.sf-mark { font-size: 18px; font-weight: 500; letter-spacing: -0.03em; }
+.sf-nav { display: flex; align-items: center; gap: clamp(18px, 2.2vw, 30px); font-size: 15px; }
+.sf-nav > a { color: var(--muted); transition: color 160ms ease; }
+.sf-nav > a:hover { color: var(--ink); }
+.sf-when { position: relative; }
+.sf-date {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; margin: -6px -10px; border: 0; border-radius: 999px; background: none; cursor: pointer;
+  font-variant-numeric: tabular-nums; color: var(--ink);
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+.sf-date:hover, .sf-date[aria-expanded='true'] { background: var(--surface); }
+.sf-date:active { transform: scale(0.97); }
+.sf-date svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; transition: transform 220ms var(--ease); }
+.sf-date[aria-expanded='true'] svg { transform: rotate(180deg); }
+
+/* ---------- the main thing: the ask (the one centred moment) ---------- */
+.sf-hero { display: flex; flex-direction: column; align-items: center; text-align: center; padding: clamp(56px, 12vh, 140px) var(--pad) 0; }
+.sf-who { margin: 0; max-width: 56ch; font-size: 17px; line-height: 1.55; color: var(--ink); }
+.sf-who b { font-weight: 500; }
+.sf-q { margin: 18px 0 0; font-size: clamp(2.75rem, 1.1rem + 4.2vw, 5.5rem); font-weight: 300; line-height: 1; letter-spacing: -0.05em; }
+.sf-field {
+  display: flex; align-items: center; width: min(600px, 100%); height: 58px; margin-top: clamp(32px, 5vh, 48px); padding: 0 7px 0 24px;
+  border-radius: 999px; background: var(--white); text-align: left; transition: box-shadow 160ms ease;
+}
+.sf-field:focus-within { box-shadow: inset 0 0 0 2px var(--accent); } /* taste-skill-ignore: a focus ring, not a shadow */
+.sf-field input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; color: var(--ink); font: inherit; font-size: 17px; letter-spacing: -0.01em; outline: none; }
+.sf-field input::placeholder { color: var(--muted); }
+.sf-field button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); cursor: pointer; transition: transform 160ms ease; }
+.sf-field button:hover { transform: translateX(2px); }
+.sf-field button:active { transform: scale(0.94); }
+.sf-field svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.sf-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; list-style: none; margin: 14px 0 0; padding: 0; font-size: 14px; }
+.sf-chips button {
+  padding: 7px 14px; border: 0; border-radius: 999px; background: rgba(20, 20, 20, 0.045); color: var(--ink); cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+.sf-chips button:hover { background: rgba(20, 20, 20, 0.08); }
+.sf-chips button:active { transform: scale(0.97); }
+
+/* ---------- under it, the case studies: three, side by side, quiet until you point at one ---------- */
+.sf-work { max-width: 1240px; margin: 0 auto; padding: clamp(80px, 12vh, 128px) var(--pad) clamp(120px, 18vh, 200px); }
+.sf-h { margin: 0 0 20px; font-size: 15px; font-weight: 400; color: var(--muted); }
+.sf-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 2.4vw, 36px); }
+.sf-case { display: flex; flex-direction: column; }
+.sf-reel { position: relative; display: block; aspect-ratio: 16 / 10; overflow: hidden; margin-bottom: 16px; border-radius: 14px; background: var(--surface); }
+.sf-reel img, .sf-reel video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 900ms var(--ease); }
+.sf-case.is-on .sf-reel img, .sf-case.is-on .sf-reel video, .sf-case:hover .sf-reel img { transform: scale(1.03); }
+.sf-case-n { font-size: 20px; font-weight: 400; line-height: 1.2; letter-spacing: -0.02em; transition: color 200ms ease; }
+.sf-case:hover .sf-case-n, .sf-case:focus-visible .sf-case-n { color: var(--accent); }
+.sf-case-l { margin-top: 4px; max-width: 36ch; font-size: 16px; line-height: 1.45; }
+.sf-case-m { margin-top: 6px; font-size: 13px; color: var(--muted); }
+
+/* ---------- the close: him, small, and every way on ---------- */
+.sf-foot {
+  display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px; font-size: 15px;
+  max-width: 1240px; margin: 0 auto; padding: 0 var(--pad) clamp(32px, 5vh, 56px);
+}
+.sf-foot-pic { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; object-position: 50% 26%; background: var(--white); }
+.sf-foot-name { margin: 0 0 4px; font-weight: 500; }
+.sf-links { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; margin: 0; padding: 0; }
+.sf-links + .sf-links { margin-top: 2px; }
+.sf-links a, .sf-links button { padding: 0; border: 0; background: none; cursor: pointer; transition: color 160ms ease; }
+.sf-links a:hover, .sf-links button:hover { color: var(--accent); }
+.sf-links.is-quiet a, .sf-links.is-quiet button { color: var(--muted); }
+.sf-links.is-quiet button:hover { color: var(--accent); }
+.sf-legal { margin: 0; font-size: var(--step-small); color: var(--muted); }
+
+/* ---------- the timeline the date opens (a real popover: it may float) ---------- */
+.tl {
+  --tl-bg: #ffffff; --tl-ink: #141414; --tl-muted: #5c5c58; --tl-line: #dcdcd7; --tl-accent: #06525c;
+  position: absolute; z-index: 30; right: -10px; top: calc(100% + 12px); width: min(440px, calc(100vw - 32px)); padding: 18px 20px 16px;
+  background: var(--tl-bg); color: var(--tl-ink); border-radius: 16px;
+  box-shadow: 0 18px 48px -18px rgba(20, 20, 20, 0.3); /* taste-skill-ignore: a real popover that floats */
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.01em;
+  animation: tl-in 240ms cubic-bezier(0.23, 1, 0.32, 1) both; transform-origin: top right;
+}
+@keyframes tl-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } }
+.tl-h { margin: 0 0 14px; font-size: 14px; color: var(--tl-muted); }
+.tl-years { display: flex; justify-content: space-between; list-style: none; margin: 0; padding: 0; }
+.tl-years button {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 6px 4px; border: 0; background: none; cursor: pointer;
+  color: var(--tl-muted); font: 500 15px/1 var(--font-geist-sans), sans-serif; font-variant-numeric: tabular-nums; letter-spacing: -0.01em;
+  transition: color 150ms ease, transform 150ms ease;
+}
+.tl-years button:hover, .tl-years button:focus-visible { color: var(--tl-ink); }
+.tl-years button:active { transform: scale(0.95); }
+.tl-tick { width: 6px; height: 6px; border-radius: 50%; background: var(--tl-line); transition: transform 200ms ease, background-color 200ms ease; }
+.tl-years button:hover .tl-tick, .tl-years button:focus-visible .tl-tick { background: var(--tl-ink); transform: scale(1.3); }
+.tl-years .is-here { color: var(--tl-ink); }
+.tl-years .is-here .tl-tick { background: var(--tl-accent); transform: scale(1.5); }
+.tl-cap { min-height: 1.4em; margin: 14px 0 0; font-size: 14px; color: var(--tl-muted); }
+.tl-cap b { color: var(--tl-ink); font-weight: 500; }
+
+/* ---------- entrances: each part rises once as it arrives (visible without script) ---------- */
+.js .sf .rv { opacity: 0; transform: translateY(22px); transition: opacity 700ms ease, transform 900ms var(--ease); transition-delay: calc(var(--d, 0) * 80ms); }
+.js .sf .rv.is-in { opacity: 1; transform: none; }
+
+/* ---------- phones: the same order, one column ---------- */
+@media (max-width: 900px) and (min-width: 761px) {
+  .sf-list { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 760px) {
+  .sf-top { height: 72px; }
+  .sf-hero { padding-top: 64px; }
+  .sf-q { font-size: clamp(2.5rem, 11.5vw, 3.75rem); }
+  .sf-field { height: 56px; padding-left: 20px; }
+  .sf-field input { font-size: 17px; }
+  .sf-work { padding-top: 88px; }
+  .sf-list { grid-template-columns: 1fr; gap: 48px; }
+  .sf-foot { grid-template-columns: auto 1fr; align-items: start; }
+  .sf-foot-pic { width: 48px; height: 48px; }
+  .sf-legal { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) {
+  .sf-nav { gap: 14px; }
+  .tl { right: -8px; }
+}
+
+/* ---------- leaving for another year: the page switches off like a CRT ---------- */
+.sf.is-leaving { animation: sf-off 520ms cubic-bezier(0.7, 0, 0.84, 0) forwards; }
+@keyframes sf-off {
+  0%   { transform: none; filter: none; }
+  55%  { transform: scale(1, 0.006); filter: brightness(1.6); }
+  100% { transform: scale(0, 0.006); filter: brightness(2); opacity: 0; }
+}
+html:has(.sf.is-leaving), html:has(.sf.is-leaving) body { background: #0d0c0b; }
+.sf.is-back { animation: sf-on 600ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+@keyframes sf-on {
+  0%   { transform: scale(0, 0.006); filter: brightness(2.4); }
+  35%  { transform: scale(1, 0.006); filter: brightness(1.8); }
+  100% { transform: none; filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .js .sf .rv { opacity: 1; transform: none; transition: none; }
+  .tl { animation: none; }
+  .sf-reel img, .sf-reel video { transition: none; }
+  .sf-case:hover .sf-reel img, .sf-case.is-on .sf-reel img, .sf-case.is-on .sf-reel video { transform: none; }
+}

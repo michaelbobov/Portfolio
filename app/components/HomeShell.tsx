@@ -12,7 +12,7 @@ import { RESUME } from '@/app/components/Site';
 import { ALL_ITEMS, START, TABS, rememberVisit, type DockItem } from '@/app/data/dock';
 import { moonPhase, skyBodies, skyPhase, sunElevation } from '@/app/data/sun';
 
-// The homepage (page.tsx hands it where he is and the weather there), as a desktop (OS-PORTFOLIO.md): the
+// The homepage (page.tsx hands it where he is and the weather there), as a desktop: the
 // sky of that place at its real time of day and in its real weather, with a menu bar across the top (his
 // mark, the system's menu, opens About this desktop; then the site's pages and the résumé; at the right
 // Search, Mission Control, the weather there and the clock there), what he does and his name, and the window
@@ -469,6 +469,8 @@ export default function HomeShell({ caption, timeZone, lat, lon, scenes, phase0,
             </p>
             {/* (his name is the page's heading on the desktop; with a page window up, the window's is) */}
             {pageTitle ? <p className="hm-name">Michael Bobov</p> : <h1 id="hero-title" className="hm-name">Michael Bobov</h1>}
+            {/* (what he does, in his own words, from About) */}
+            <p className="hm-pitch">I take ideas beyond Figma and make them real.</p>
           </div>
           <HomeDock tab={tab} onTab={onTab} active={active} onActive={setActive} dir={dir} weather={weather} row={row} />
           {nav === 'folders' && <DeskIcons tabs={TABS} resume={RESUME} onOpen={(fi) => setFolder(fi)} />}

@@ -134,7 +134,9 @@ function TabIcon({ id }: { id: string }) {
 }
 
 // One thing's picture: its recording (a still until it plays), a screenshot, a note, or the studio painting
-function Media({ d, on, vid, weather = 'clear', onSpot }: { d: DockItem; on: boolean; vid: (el: HTMLVideoElement | null) => void; weather?: Weather; onSpot?: (to: string) => void }) {
+// (the case studies to open straight from the Welcome window: the Selected work on its wall)
+const PICKS = TABS[0].items.filter((x) => x.href && x.outcome);
+function Media({ d, on, vid, weather = 'clear', onSpot, onOpen }: { d: DockItem; on: boolean; vid: (el: HTMLVideoElement | null) => void; weather?: Weather; onSpot?: (to: string) => void; onOpen?: (x: DockItem) => void }) {
   return (
     <div className={`hm-m is-${d.id}${on ? ' is-on' : ''}${d.media.kind === 'image' && d.media.fit === 'contain' ? ' is-contain' : ''}${d.media.kind === 'note' ? ' is-note' : ''}${d.media.kind === 'scene' ? ' is-scene' : ''}`} aria-hidden={on ? undefined : true}>
       {d.media.kind === 'video' ? (
@@ -171,6 +173,23 @@ function Media({ d, on, vid, weather = 'clear', onSpot }: { d: DockItem; on: boo
           </div>
           <Desk onPick={on ? onSpot : undefined} />
           <span className="hm-roomlight" aria-hidden="true" />
+          {/* the best work, on the studio's wall: each case study in one line, a click away, as Ryo Lu lists his */}
+          {on && onOpen && (
+            <nav className="hm-picks" aria-label="Selected work" onClick={(e) => e.stopPropagation()}>
+              <p className="hm-picks-k">Selected work</p>
+              <ul>
+                {PICKS.map((x) => (
+                  <li key={x.id}>
+                    <a href={x.href} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey) return; e.preventDefault(); onOpen(x); }}>
+                      <DockIcon id={x.id} />
+                      <span className="hm-picks-t"><b>{x.name}</b> {x.outcome}</span>
+                      <span className="hm-picks-go" aria-hidden="true">→</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
         </>
       ) : (
         <div className="hm-note">
@@ -849,11 +868,11 @@ function HomeDock({ tab, onTab, active, onActive, dir, weather, row = false }: P
             })}
           </div>
           {/* (what the project shown is, so a name alone never has to explain itself) */}
-          {item.id !== START.id && <span className="hm-meta" key={`m-${item.id}`}>{kindOf(item) && <b>{kindOf(item)}</b>}{shortLine(item)}</span>}
+          {item.id !== START.id && <span className="hm-meta" key={`m-${item.id}`}>{kindOf(item) && <b>{kindOf(item)}</b>}{item.outcome ?? shortLine(item)}</span>}
         </div>
         <div className="hm-media" id="hm-media">
           {ALL_ITEMS.filter((d) => seen.includes(d.id)).map((d) => (
-            <Media key={d.id} d={d} on={d.id === active} weather={closed ? 'clear' : weather} onSpot={(to) => show(to)} vid={(el) => { vids.current[`main:${d.id}`] = el; }} />
+            <Media key={d.id} d={d} on={d.id === active} weather={closed ? 'clear' : weather} onSpot={(to) => show(to)} onOpen={(x) => open(x, win.current)} vid={(el) => { vids.current[`main:${d.id}`] = el; }} />
           ))}
         </div>
       </section>

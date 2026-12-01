@@ -36,7 +36,8 @@ const LINE: Record<string, string> = {
 const study = (id: string): Tile => {
   const p = proj(id);
   return {
-    id, name: p.name, href: p.link, meta: `${p.status} · ${p.platform} · ${p.year}`, line: LINE[id] ?? firstPart(p.summary), role: p.meta,
+    // (its line is the case study's one line, what it is and where it got to, as on the desktop)
+    id, name: p.name, href: p.link, meta: `${p.status} · ${p.platform} · ${p.year}`, line: p.outcome ?? LINE[id] ?? firstPart(p.summary), role: p.meta,
     cover: { src: `/projects/poster-${id}.webp`, ...COVER[id] },
     video: { src: p.motion.src, label: p.motion.label },
   };

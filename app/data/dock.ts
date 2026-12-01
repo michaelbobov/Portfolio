@@ -19,6 +19,8 @@ export type DockItem = {
   label?: string;
   /** Where it stands: status · platform · year */
   meta: string;
+  /** A case study's one line: what it is and where it got to (data/projects.ts) */
+  outcome?: string;
   line: string;
   href?: string;
   external?: boolean;
@@ -35,7 +37,7 @@ const firstPart = (s: string) => { const t = s.split(':')[0].trim(); return /[.!
 const study = (id: string, position?: string, line?: string): DockItem => {
   const p = proj(id);
   return {
-    id, name: p.name, meta: `${p.status} · ${p.platform} · ${p.year}`, line: line ?? firstPart(p.summary),
+    id, name: p.name, meta: `${p.status} · ${p.platform} · ${p.year}`, line: line ?? firstPart(p.summary), outcome: p.outcome,
     href: p.link, cta: 'View case study',
     media: { kind: 'video', src: p.motion.src, poster: `/projects/poster-${id}.webp`, label: p.motion.label, position },
   };

@@ -7,7 +7,7 @@ import '../postcard.css';
 import '../home.css';
 import '../os-bar.css';
 
-// MichaelOS: the desktop the homepage, Work, Side Projects and About share (OS-PORTFOLIO.md). It stays put
+// MichaelOS: the desktop the homepage, Work, Side Projects and About share. It stays put
 // as you go between them, the sky running on; each page opens as a window on it (HomeShell's PageWindow),
 // and the homepage is the desktop with no page window up. This works out, on the server, the place, its
 // sky and its weather (Open-Meteo, at most every 30 minutes). The previews (?weather=, ?hour=, ?nav=,

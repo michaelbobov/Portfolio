@@ -12,6 +12,9 @@ export type Project = {
   headline: string;
   /** One sentence more */
   summary: string;
+  /** What it is and where it got to, in one line, for the homepage (its Selected work, the title bar, the Work
+   *  window). Every word from the case study's own "where it stands": no claim it doesn't make */
+  outcome?: string;
   /** The project's overview recording: a silent 21:9 loop (WorkBento) */
   motion: { src: string; poster: string; width: number; height: number; label: string };
   link: string;
@@ -32,6 +35,7 @@ export const PROJECTS: Project[] = [
     status: 'Live MVP',
     headline: 'Helping uninsured patients and dental students find each other.',
     summary: 'A booking marketplace where uninsured patients get care from supervised dental students.',
+    outcome: 'A live marketplace I co-founded for uninsured dental patients and dental students.',
     motion: {
       src: '/versum-overview.mp4',
       poster: '/versum-overview.jpg',
@@ -51,6 +55,7 @@ export const PROJECTS: Project[] = [
     status: 'Pre-launch',
     headline: 'For everything you text yourself and forget.',
     summary: 'A Mac app that files a thought the way you’d text it to yourself, typos and all: an event, a to-do, an idea to develop or a note to keep, with the AI running on the Mac.',
+    outcome: 'A pre-launch Mac app I built in two weeks that files each thought as an event, to-do, idea or note.',
     // (the tour from its case study, in the same 21:9 format as the others)
     motion: {
       src: '/inkling-tour.mp4',
@@ -70,6 +75,7 @@ export const PROJECTS: Project[] = [
     status: 'Concept',
     headline: 'Replay one part of a song without leaving Spotify.',
     summary: 'A self-initiated concept for looping a section of a song inside Spotify’s player, with a library of saved loops.',
+    outcome: 'A one-week concept for looping part of a song inside Spotify.',
     motion: {
       src: '/spotify-loop-overview.mp4',
       poster: '/spotify-loop-overview.jpg',

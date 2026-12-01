@@ -69,7 +69,7 @@ html:has(.hm), html:has(.hm) body { background: #d9d1e4; }
   --name: clamp(64px, min(11vw, 19svh), calc(190 * var(--s)));
   --icon: clamp(58px, 5.3vw, calc(80 * var(--s)));
   --rim-y: calc(var(--H) - var(--icon) * 0.5 - 84 * var(--s));
-  --name-foot: calc(var(--top) + 30 * var(--s) + var(--name) * 0.92);
+  --name-foot: calc(var(--top) + 30 * var(--s) + var(--name) * 0.92 + 46 * var(--s));
   /* (the window's foot goes below the rim by as much as the dome falls away at the window's corners, about
      a tenth of its width, so the whole foot is inside the curve; it's as wide as fits under his name) */
   --win-w: min(70vw, calc(1060 * var(--s)), calc((var(--rim-y) - var(--name-foot) - 60 * var(--s)) / 0.3286));
@@ -608,3 +608,28 @@ html.hm-moving, html.hm-moving * { cursor: grabbing !important; user-select: non
 .os-contact-lines a { color: var(--ink); text-decoration: underline; text-decoration-color: rgba(22, 22, 26, 0.3); text-underline-offset: 3px; }
 @media (hover: hover) and (pointer: fine) { .os-contact-lines a:hover { text-decoration-color: var(--ink); } }
 @media (max-width: 760px) { .os-contact { grid-template-columns: 1fr; } }
+
+/* ---------- his line, under his name: what he does, in his words (HomeShell) ---------- */
+.hm-pitch { margin: calc(16 * var(--s)) auto 0; max-width: 34em; font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif; font-size: clamp(16px, 1.3vw, calc(20 * var(--s))); font-weight: 450; line-height: 1.35; opacity: 0.82; text-wrap: balance; }
+@media (max-width: 899px) { .hm-pitch { margin-top: 10px; font-size: 15px; } }
+
+/* ---------- the Selected work, on the studio's wall in the Welcome window (HomeDock Media) ----------
+   The case studies, each in one line (what it is and where it got to) and a click away; frosted like the
+   rest of the system, over the wall, clear of the panes and the desk's objects */
+.hm-picks { position: absolute; z-index: 4; top: 4.5%; left: 2.4%; width: min(44%, 470px); padding: calc(10 * var(--s)) calc(8 * var(--s)) calc(6 * var(--s)); box-sizing: border-box; border-radius: calc(14 * var(--s)); background: rgba(255, 253, 250, 0.76); -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7), 0 14px 30px -18px rgba(60, 40, 100, 0.5); color: var(--ink); font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif; animation: hm-picks-in 520ms cubic-bezier(0.2, 0.9, 0.3, 1) 600ms backwards; }
+@keyframes hm-picks-in { from { opacity: 0; transform: translateY(8px); } }
+.hm-picks-k { margin: 0 0 calc(4 * var(--s)) calc(8 * var(--s)); font-family: var(--mono); font-size: calc(10.5 * var(--s)); font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: rgba(22, 22, 26, 0.62); }
+.hm-picks ul { margin: 0; padding: 0; list-style: none; }
+/* (each a line or two, as Ryo Lu lists his work: its name, then what it is and where it got to) */
+.hm-picks a { display: flex; align-items: center; gap: calc(9 * var(--s)); padding: calc(6 * var(--s)) calc(8 * var(--s)); border-radius: calc(9 * var(--s)); color: inherit; text-decoration: none; transition: background-color 140ms ease; }
+.hm-picks a .di { flex: none; width: calc(24 * var(--s)); height: calc(24 * var(--s)); }
+.hm-picks-t { flex: 1; min-width: 0; font-size: calc(12.5 * var(--s)); line-height: 1.4; color: rgba(22, 22, 26, 0.72); }
+.hm-picks-t b { margin-right: 0.3em; color: var(--ink); font-weight: 600; }
+.hm-picks-go { flex: none; font-size: calc(14 * var(--s)); opacity: 0.45; transition: translate 160ms var(--ease), opacity 160ms ease; }
+.hm-picks a:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { .hm-picks a:hover { background: rgba(22, 22, 26, 0.06); } .hm-picks a:hover .hm-picks-go { opacity: 1; translate: 3px 0; } }
+/* (full screen: the room is the point; the list stays, smaller in the corner) */
+.hm-win.is-full .hm-picks { width: min(30%, 420px); }
+/* (on a phone it takes the window's width, over the wall and the window) */
+@media (max-width: 899px) { .hm-picks { top: 3%; left: 3%; width: 94%; --s: 0.92px; } }
+@media (prefers-reduced-motion: reduce) { .hm-picks { animation: none; } }

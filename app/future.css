@@ -1,0 +1,132 @@
+/* 2035 (Future.tsx): dark, quiet, almost empty until asked. Lavender is the one accent, as on the homepage. */
+.fu {
+  --fu-bg: #0d0c12;
+  --fu-ink: #f1eef8;
+  --fu-muted: rgba(241, 238, 248, 0.6);
+  --fu-faint: rgba(241, 238, 248, 0.1);
+  --fu-accent: #a48cff;
+  --fu-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  position: fixed; inset: 0; z-index: 210; overflow-y: auto; overscroll-behavior: contain;
+  background: var(--fu-bg); color: var(--fu-ink);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif; font-size: 16px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  animation: fu-arrive 700ms var(--fu-ease) both;
+}
+html:has(.fu), html:has(.fu) body { overflow: hidden; background: #0d0c12; }
+@keyframes fu-arrive { from { opacity: 0; filter: blur(12px); } }
+.fu a { color: inherit; text-decoration: none; }
+.fu :focus-visible { outline: 2px solid var(--fu-accent); outline-offset: 3px; border-radius: 6px; }
+.fu-glow {
+  position: fixed; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(50% 40% at 80% 0%, rgba(164, 140, 255, 0.28), transparent 70%),
+    radial-gradient(40% 35% at 10% 100%, rgba(255, 160, 210, 0.12), transparent 70%);
+  animation: fu-breathe 9s ease-in-out infinite alternate;
+}
+@keyframes fu-breathe { to { opacity: 0.7; transform: scale(1.04); } }
+
+.fu-top { position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; padding: clamp(20px, 3.2vw, 40px) clamp(16px, 5vw, 64px); }
+.fu-mb { padding: 0; border: 0; background: none; color: var(--fu-ink); font: 500 24px/1 var(--font-geist-sans), sans-serif; letter-spacing: -0.02em; cursor: pointer; }
+.fu-when { position: relative; }
+.fu-date {
+  display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px; margin: -6px -10px; border: 0; border-radius: 8px; background: none; cursor: pointer;
+  color: var(--fu-muted); font: 13px/1 var(--font-pixel-date), ui-monospace, monospace; letter-spacing: 0.06em; text-transform: uppercase;
+  transition: color 160ms ease, background-color 160ms ease;
+}
+.fu-date:hover, .fu-date[aria-expanded='true'] { color: var(--fu-ink); background: var(--fu-faint); }
+.fu-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--fu-accent); box-shadow: 0 0 10px var(--fu-accent); animation: fu-pulse 2.4s ease-in-out infinite; }
+@keyframes fu-pulse { 50% { opacity: 0.4; } }
+
+.fu-main { position: relative; z-index: 1; padding: 0 clamp(16px, 5vw, 64px) 80px; }
+
+/* ---------- asking ---------- */
+.fu-ask { min-height: calc(100svh - 200px); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 26px; }
+.fu-q { margin: 0; font: 400 clamp(38px, 6vw, 76px)/1.05 var(--font-news), Georgia, serif; letter-spacing: -0.02em; animation: fu-rise 900ms var(--fu-ease) 150ms both; }
+.fu-field {
+  display: flex; align-items: center; width: min(560px, 100%); padding: 6px 6px 6px 20px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12), 0 20px 60px -30px rgba(164, 140, 255, 0.6);
+  animation: fu-rise 900ms var(--fu-ease) 300ms both;
+}
+.fu-field:focus-within { box-shadow: inset 0 0 0 1px rgba(164, 140, 255, 0.7), 0 20px 60px -24px rgba(164, 140, 255, 0.8); }
+.fu-field input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; color: var(--fu-ink); font: inherit; font-size: 16px; outline: none; }
+.fu-field input::placeholder { color: var(--fu-muted); }
+.fu-field input:focus-visible { outline: none; }
+.fu-field button { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 50%; background: var(--fu-ink); color: var(--fu-bg); cursor: pointer; transition: opacity 160ms ease, transform 160ms ease; }
+.fu-field button:disabled { opacity: 0.25; cursor: default; }
+.fu-field button:not(:disabled):active { transform: scale(0.94); }
+.fu-field svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fu-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; list-style: none; margin: 0; padding: 0; animation: fu-rise 900ms var(--fu-ease) 450ms both; }
+.fu-chips button {
+  padding: 9px 16px; border: 0; border-radius: 999px; background: var(--fu-faint); color: var(--fu-ink); font: inherit; font-size: 14px; cursor: pointer;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+.fu-chips button:hover { background: rgba(255, 255, 255, 0.16); }
+.fu-chips button:active { transform: scale(0.97); }
+.fu-cap { margin: 8px 0 0; color: var(--fu-muted); font-size: 13px; animation: fu-rise 900ms var(--fu-ease) 600ms both; }
+@keyframes fu-rise { from { opacity: 0; transform: translateY(12px); filter: blur(6px); } }
+
+/* ---------- the answer: it composes itself, first things first ---------- */
+.fu-in { animation: fu-rise 700ms var(--fu-ease) both; animation-delay: calc(var(--n, 0) * 90ms); }
+.fu-asked { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; margin: 8px 0 40px; color: var(--fu-muted); font-size: 14px; }
+.fu-asked-q { color: var(--fu-ink); }
+.fu-asked button { margin-left: auto; padding: 6px 12px; border: 0; border-radius: 999px; background: var(--fu-faint); color: var(--fu-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.fu-asked button:hover { background: rgba(255, 255, 255, 0.16); }
+.fu-h { margin: 0; font: 400 clamp(32px, 4.4vw, 56px)/1.08 var(--font-news), Georgia, serif; letter-spacing: -0.02em; }
+.fu-sub { margin: 10px 0 32px; color: var(--fu-muted); font-size: 17px; }
+.fu-k { margin: 40px 0 8px; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--fu-muted); }
+
+/* cards, and attention: the one looked at comes forward, the rest go quiet; after a moment it says more */
+.fu-card { border-radius: 20px; background: rgba(255, 255, 255, 0.045); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); transition: transform 420ms var(--fu-ease), opacity 420ms ease, filter 420ms ease, background-color 300ms ease, box-shadow 300ms ease; }
+.fu-card-a, .fu-line-a { display: flex; flex-direction: column; gap: 6px; height: 100%; padding: 12px 12px 18px; border-radius: inherit; }
+.fu-card img, .fu-card video { display: block; width: 100%; aspect-ratio: 21 / 9; object-fit: cover; border-radius: 12px; margin-bottom: 8px; background: #1b1a22; }
+.fu-card img.is-shot { aspect-ratio: 16 / 10; object-position: top; }
+.fu-card-n { font: 400 26px/1.15 var(--font-news), Georgia, serif; letter-spacing: -0.01em; }
+.fu-card-m { font-size: 12px; letter-spacing: 0.04em; color: var(--fu-muted); }
+.fu-card-t { color: rgba(241, 238, 248, 0.82); font-size: 15px; }
+.fu-more { display: block; max-height: 0; opacity: 0; overflow: hidden; color: var(--fu-muted); font-size: 14px; transition: max-height 320ms var(--fu-ease), opacity 200ms ease; }
+.fu-more b { display: block; margin-top: 8px; color: var(--fu-accent); font-weight: 500; }
+[data-attn='on'], [data-attn='dwelt'] { transform: translateY(-4px) scale(1.015); background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 1px rgba(164, 140, 255, 0.45), 0 30px 70px -30px rgba(164, 140, 255, 0.55); }
+[data-attn='off'] { opacity: 0.38; filter: saturate(0.6) blur(0.5px); }
+[data-attn='dwelt'] .fu-more { max-height: 200px; opacity: 1; transition: max-height 520ms var(--fu-ease), opacity 300ms ease 80ms; }
+
+.fu-row3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.fu-media { display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: auto auto; gap: 16px; }
+.fu-media .is-hero { grid-row: span 2; align-self: start; }
+.fu-media .is-hero .fu-card-n { font-size: 34px; }
+.fu-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.fu-links a { padding: 10px 18px; border-radius: 999px; background: var(--fu-faint); font-size: 14px; transition: background-color 160ms ease; }
+.fu-links a:hover { background: rgba(255, 255, 255, 0.16); }
+.fu-links.is-big a { font-size: 17px; padding: 14px 22px; }
+
+.fu-read { max-width: 680px; }
+.fu-read p { color: rgba(241, 238, 248, 0.82); font-size: 17px; }
+.fu-quote { margin: 28px 0; padding: 0; font: 400 clamp(22px, 2.6vw, 30px)/1.3 var(--font-news), Georgia, serif; color: var(--fu-ink); }
+.fu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.fu-line { border-radius: 16px; transition: transform 420ms var(--fu-ease), opacity 420ms ease, filter 420ms ease, background-color 300ms ease, box-shadow 300ms ease; }
+.fu-line-a { padding: 16px 18px; }
+.fu-line .fu-card-n { font-size: 22px; }
+
+.fu-one { display: grid; grid-template-columns: 1.4fr 1fr; gap: 32px; align-items: start; }
+.fu-one > :nth-child(1) { grid-row: 1 / 3; }
+.fu-one > :nth-child(2), .fu-one > :nth-child(3) { grid-column: 2; }
+.fu-one > :nth-child(3) { margin-top: -8px; }
+.fu-one-media img, .fu-one-media video { display: block; width: 100%; aspect-ratio: 21 / 9; object-fit: cover; border-radius: 20px; }
+.fu-one p { color: rgba(241, 238, 248, 0.82); }
+.fu-facts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 20px; margin: 0 0 16px; }
+.fu-facts dt { font-size: 12px; color: var(--fu-muted); }
+.fu-facts dd { margin: 0; }
+
+/* the timeline, dark */
+.fu .tl { --tl-bg: rgba(28, 26, 36, 0.92); --tl-ink: var(--fu-ink); --tl-muted: var(--fu-muted); --tl-line: rgba(255, 255, 255, 0.16); --tl-accent: var(--fu-accent); }
+
+@media (max-width: 760px) {
+  .fu-row3, .fu-media, .fu-one { grid-template-columns: 1fr; }
+  .fu-one > * { grid-column: auto !important; grid-row: auto !important; }
+  .fu-media .is-hero { grid-row: auto; }
+  .fu-asked button { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fu, .fu-glow, .fu-dot, .fu-q, .fu-field, .fu-chips, .fu-cap, .fu-in { animation: none; }
+  .fu-card, .fu-line, .fu-more { transition: none; }
+  [data-attn='on'], [data-attn='dwelt'] { transform: none; }
+}
