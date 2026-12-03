@@ -1,0 +1,46 @@
+.water {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.drop {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  top: 0;
+  left: 0;
+  width: 48px;
+  height: 48px;
+  opacity: 0;
+  transform-origin: center;
+}
+.drop svg { display: block; }
+
+.mirror { filter: blur(.75px); }
+
+.shade {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 64px;
+  height: 18px;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 65% 46%, white 0%, rgb(255 255 255 / 85%) 9%, transparent 28%),
+    radial-gradient(ellipse at 46% 52%, rgb(77 88 101 / 46%) 8%, rgb(130 139 150 / 30%) 41%, transparent 70%);
+  filter: blur(1.4px);
+}
+
