@@ -6,6 +6,7 @@
   --paper-low: #f8f8f9;
   --outer-width: min(90%, 1536px);
   --ease-out: cubic-bezier(.2, .7, .23, 1);
+  --header-h: clamp(74px, 9.5svh, 96px);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -22,6 +23,14 @@ button { font: inherit; color: inherit; }
 h1, h2, p { margin: 0; }
 ::selection { background: #d5e3e0; color: #171c1b; }
 :focus-visible { outline: 2px solid #30617c; outline-offset: 4px; }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .skip-link {
   position: fixed;
   top: 14px;
@@ -43,7 +52,27 @@ h1, h2, p { margin: 0; }
   min-height: 100vh;
   min-height: 100svh;
   background: linear-gradient(var(--paper), var(--paper-low));
+  --fg: var(--ink);
 }
+/* Below the surface: midnight blue, the words in white. Without WebGL this field is
+   the water; with it, the pond darkens the same way underneath. */
+.experience::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: linear-gradient(#0d1b34, #050b16 70%);
+  opacity: 0;
+  transition: opacity 1.2s ease;
+  pointer-events: none;
+}
+.experience[data-depth='deep'] { --fg: #edf2f8; }
+.experience[data-depth='deep']::before { opacity: 1; transition-duration: 1.5s; }
+html[data-depth='deep'] body { background: #050b16; }
+html[data-depth='deep'] .site-footer { border-top-color: #1b2840; color: #8fa1bb; }
+html[data-depth='deep'] .site-footer .text-link { color: #edf2f8; }
+.site-footer, .site-footer .text-link, body { transition: background-color 1.2s ease, color 1.2s ease, border-color 1.2s ease; }
+.experience[data-depth-instant] *, .experience[data-depth-instant]::before { transition: none !important; animation: none !important; }
 .site-header, .landing { position: relative; z-index: 1; }
 /* With the 3D pond live, each card is drawn in the water; its real link lies over
    the slab, invisible, so pointing, clicking and the focus ring still work. */
@@ -73,11 +102,13 @@ h1, h2, p { margin: 0; }
   pointer-events: none;
 }
 .site-header {
+  color: var(--fg);
+  transition: color 1s ease;
   display: flex;
   align-items: center;
   justify-content: space-between;
   width: var(--outer-width);
-  min-height: clamp(74px, 9.5svh, 96px);
+  min-height: var(--header-h);
   margin-inline: auto;
 }
 .identity {
@@ -98,12 +129,14 @@ h1, h2, p { margin: 0; }
   gap: 8px;
   min-height: 42px;
   padding-inline: 21px 19px;
-  border: 1.25px solid rgb(28 31 34 / 62%);
+  border: 1.25px solid color-mix(in srgb, currentColor 62%, transparent);
   border-radius: 40px;
   background: rgb(255 255 255 / 30%);
   transition: background-color 160ms ease, border-color 160ms ease;
 }
-.resume-link:hover { background: white; border-color: #1c1f22; }
+.resume-link:hover { background: white; border-color: currentColor; }
+.experience[data-depth='deep'] .resume-link { background: rgb(255 255 255 / 6%); }
+.experience[data-depth='deep'] .resume-link:hover { background: rgb(255 255 255 / 14%); }
 
 /* Your reflection: only offered while the water is live. */
 .reflect {
@@ -134,7 +167,88 @@ h1, h2, p { margin: 0; }
   .reflect:hover { text-decoration: underline; text-underline-offset: 5px; }
 }
 
-.landing { flex: 1; display: flex; flex-direction: column; }
+.landing { flex: 1; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
+/* The surface and the deep share one place on the page; one is shown at a time. */
+.surface, .depths { grid-area: 1 / 1; }
+.surface {
+  position: relative;
+  align-self: start;
+  /* The surface is one screen, whatever the deep below it holds. */
+  min-height: calc(100svh - var(--header-h));
+  display: flex;
+  flex-direction: column;
+  transition: opacity .7s ease .45s, transform .9s var(--ease-out) .45s;
+}
+.experience[data-depth='deep'] .surface {
+  opacity: 0;
+  visibility: hidden;
+  transform: translate3d(0, -10px, 0);
+  transition: opacity .55s ease, transform .9s var(--ease-out), visibility 0s linear .9s;
+}
+/* The way down, under the work. */
+.dive {
+  position: absolute;
+  right: 0;
+  bottom: clamp(10px, 2.4svh, 26px);
+  left: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  color: var(--subtle);
+  font-size: .9375rem;
+  pointer-events: none;
+}
+.dive a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  color: var(--ink);
+  pointer-events: auto;
+  text-underline-offset: 5px;
+}
+.dive a span { display: inline-block; transition: transform .25s var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  .dive a:hover { text-decoration: underline; }
+  .dive a:hover span { transform: translateY(3px); }
+}
+
+/* The bottle: its button lies over the 3D bottle, which pondMotion keeps it on. */
+.bottle {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.experience[data-lake='live'] .bottle[data-shown='true'] { display: block; }
+.bottle-note {
+  position: absolute;
+  bottom: calc(100% - 6px);
+  left: 50%;
+  padding: 6px 12px;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 86%);
+  box-shadow: 0 6px 18px -8px rgb(30 40 55 / 35%);
+  color: var(--ink);
+  font-size: .875rem;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate3d(-50%, 6px, 0);
+  transition: opacity .2s ease, transform .25s var(--ease-out);
+  pointer-events: none;
+}
+.bottle:focus-visible .bottle-note { opacity: 1; transform: translate3d(-50%, 0, 0); }
+@media (hover: hover) and (pointer: fine) {
+  .bottle:hover .bottle-note { opacity: 1; transform: translate3d(-50%, 0, 0); }
+}
 .opening {
   flex: 1 0 auto;
   display: grid;
@@ -243,8 +357,7 @@ h1, h2, p { margin: 0; }
 }
 
 @media (max-width: 760px) {
-  :root { --outer-width: calc(100% - 44px); }
-  .site-header { min-height: 70px; }
+  :root { --outer-width: calc(100% - 44px); --header-h: 70px; }
   .identity { font-size: 1.65rem; }
   .identity { font-size: 1.5rem; }
   .site-header nav { gap: 16px; font-size: .9375rem; }
@@ -255,5 +368,13 @@ h1, h2, p { margin: 0; }
   .lede { margin-top: 34px; padding-inline: 8px; }
   .work { width: min(calc(100% - 40px), 520px); padding-bottom: 40px; }
   .landing { padding-bottom: 34px; }
+  .dive { bottom: -30px; flex-direction: column; gap: 0; }
 }
 
+@media (max-width: 760px) {
+  /* Room for four links on a phone; the camera reflection is a desktop thing. */
+  .experience[data-pond='live'] .reflect { display: none; }
+  /* The work is right there below the name; MB. brings you back up from the deep. */
+  .site-header nav > a[href='#work'] { display: none; }
+  .site-header nav { gap: 18px; }
+}

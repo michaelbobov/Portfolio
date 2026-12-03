@@ -26,7 +26,8 @@ export function startPond(stage: HTMLElement, still: boolean) {
   const landing = stage.querySelector<HTMLElement>('.landing')!
   const title = stage.querySelector<HTMLElement>('.opening h1')!
   const lines = Array.from(title.querySelectorAll<HTMLElement>('.line'))
-  const overline = stage.querySelector<HTMLElement>('.overline')!
+  const overline = stage.querySelector<HTMLElement>('.overline')
+  const bottleButton = stage.querySelector<HTMLElement>('[data-bottle]')
   const lede = stage.querySelector<HTMLElement>('.lede')!
   const cards = Array.from(stage.querySelectorAll<HTMLElement>('.project'))
   const tiles = cards.map(el => el.querySelector('a')!)
@@ -35,7 +36,7 @@ export function startPond(stage: HTMLElement, still: boolean) {
   const { signal } = events
   const passive = { passive: true, signal }
   // Each card's arrival: when it comes up through the water, and whether a pointer rests on it.
-  const bodies = cards.map(() => ({ entered: Infinity, broke: false, held: false, due: Infinity }))
+  const bodies = cards.map(() => ({ entered: Infinity, broke: false, held: false, due: Infinity, sinkAt: Infinity }))
   const states: CardState[] = cards.map(() => ({ alpha: 0, lift: 0, held: false }))
   const seen = cards.map(() => false)
   let bounds: {x: number; y: number; w: number; h: number}[] = []
@@ -64,6 +65,12 @@ export function startPond(stage: HTMLElement, still: boolean) {
   let reflecting = false
   let stopped = false
   let pendingClickSkip = false
+  // Surface (0) or deep (1): where the visitor is, and how far the water has turned.
+  let depthGoal = stage.dataset.depth === 'deep' ? 1 : 0
+  let depthNow = depthGoal
+  let koiFade = 1 - depthGoal
+  let diveAt = -Infinity
+  if (depthGoal) bodies.forEach(b => { b.sinkAt = -1 })
 
   const time = () => ((pausedAt ?? performance.now()) - origin) / 1000
   function wake() {
@@ -96,12 +103,12 @@ export function startPond(stage: HTMLElement, still: boolean) {
       return {x: r.left - rect.left, y: r.top - rect.top, w: r.width, h: r.height}
     })
     // The koi's water: below the header and above the work, around the words.
-    const words = [overline, title, lede].map(el => el.getBoundingClientRect())
+    const words = [overline, title, lede].filter((el): el is HTMLElement => !!el).map(el => el.getBoundingClientRect())
     const wide = width > 760
     const below = header.getBoundingClientRect().bottom - rect.top
     const rightOfWords = Math.max(...words.map(r => r.right)) - rect.left
     const beside = wide && width - rightOfWords > 225
-    const textBottom = words[2].bottom - rect.top
+    const textBottom = words[words.length - 1].bottom - rect.top
     area = {
       left: beside ? rightOfWords + 15 : 12, right: width - 14,
       top: beside ? below + 17 : textBottom + 7,
@@ -118,6 +125,10 @@ export function startPond(stage: HTMLElement, still: boolean) {
     lake.setCards(tiles, stage, row)
     const name = bakeTitle(title, stage)
     lake.setTitle(name.canvas, name.rect)
+    // The bottle drifts in the open water left of the name; on a phone, up by the header.
+    const said = lede.getBoundingClientRect(), named = title.getBoundingClientRect()
+    if (wide) lake.setBottle(Math.max(84, (named.left - rect.left) * .5), said.top - rect.top + said.height * .5 + 6, 1.12)
+    else lake.setBottle(width - 52, below + 34, .82)
     layoutDirty = false
   }
   // A disturbance in the water at a page point. The water does the rest.
@@ -137,10 +148,10 @@ export function startPond(stage: HTMLElement, still: boolean) {
       // The name is the first thing there: it settles onto the still water.
       const arrive = opening ? ease(t, .04 * i, .42) : 1
       place(el, arrive, (1 - arrive) * 10)
-      if (i === lines.length - 1) lake.setTitleAlpha(arrive)
+      if (i === lines.length - 1) lake.setTitleAlpha(arrive * (1 - lake.deep))
     })
     const eyebrow = opening ? ease(t, .08, .4) : 1
-    place(overline, eyebrow, (1 - eyebrow) * 6)
+    if (overline) place(overline, eyebrow, (1 - eyebrow) * 6)
     const said = opening ? ease(t, .16, .42) : 1
     place(lede, said, (1 - said) * 8)
     // The navigation is there from the start.
@@ -182,6 +193,16 @@ export function startPond(stage: HTMLElement, still: boolean) {
       stage.dataset.intro = 'done'
       nextAmbient = t + 8 + Math.random() * 5
     }
+    // Diving darkens the water over a second and a half; coming up is quicker.
+    const towards = depthGoal - depthNow
+    depthNow = still ? depthGoal : depthNow + Math.sign(towards) * Math.min(Math.abs(towards), dt / (depthGoal ? 1.5 : 1.1))
+    lake.deep = depthNow * depthNow * (3 - 2 * depthNow)
+    // The koi goes down with you for a moment, then on into the dark; it is back when you come up.
+    const since = t - diveAt
+    const koiGoal = depthGoal ? (since < 1.7 ? 1 : 0) : (since < .5 ? koiFade : 1)
+    koiFade = still ? 1 - depthGoal : koiFade + Math.max(-dt / 1.4, Math.min(dt / 1.2, koiGoal - koiFade))
+    lake.koiFade = koiFade
+    lake.bottleAlpha = (opening ? ease(t, WAVE + .7, .6) : 1) * (1 - lake.deep)
     words(t)
     // The koi comes in behind the wave.
     if (!fish && (still || t >= WAVE + .75)) startFish()
@@ -203,7 +224,7 @@ export function startPond(stage: HTMLElement, still: boolean) {
     }
     bodies.forEach((b, i) => {
       if (still) {
-        Object.assign(states[i], { alpha: 1, lift: 0, held: false })
+        Object.assign(states[i], { alpha: 1 - depthGoal, lift: 0, held: false })
         return
       }
       if (b.entered === Infinity && seen[i] && (!opening || t >= b.due)) {
@@ -215,11 +236,13 @@ export function startPond(stage: HTMLElement, still: boolean) {
       if (rise > .15 && !b.broke) {
         b.broke = true
         // Breaking the surface sends a small ring out from its edges.
-        if (opening) ring(c.x + c.w * .5, c.y + c.h * .6, .28)
+        ring(c.x + c.w * .5, c.y + c.h * .6, .28)
       }
       // The crest lifts it from under the water; it rides up a little past level and settles.
       const surfacing = 24 * Math.exp(-3.6 * u) * Math.cos(5.4 * u)
-      Object.assign(states[i], { alpha: rise, lift: b.entered === Infinity ? -30 : -surfacing, held: b.held })
+      // Diving, each card tips under and drifts down out of the light.
+      const sink = ease(t, b.sinkAt, .8)
+      Object.assign(states[i], { alpha: rise * (1 - sink), lift: (b.entered === Infinity ? -30 : -surfacing) - 34 * sink, held: b.held && !sink })
     })
     const quads = lake.render(t, dt, states, fish ? fish.pose : null, still)
     // Each real link lies exactly over its slab, so pointing, clicking and focus land on it.
@@ -227,6 +250,14 @@ export function startPond(stage: HTMLElement, still: boolean) {
       const box = tileAt[i]
       tiles[i].style.transform = overlay(quad, box.w, box.h, box.x, box.y)
     })
+    // The bottle's button lies over the bottle.
+    if (bottleButton) {
+      const at = lake.bottleAt, size = Math.max(44, at.r * 2.3)
+      bottleButton.style.width = bottleButton.style.height = `${size.toFixed(1)}px`
+      bottleButton.style.transform = `translate3d(${(at.x - size / 2).toFixed(1)}px,${(at.y - size / 2).toFixed(1)}px,0)`
+      const shown = lake.bottleAlpha > .6
+      if (bottleButton.dataset.shown !== String(shown)) bottleButton.dataset.shown = String(shown)
+    }
     canvas.hidden = false
     previous = t
     if (!still || reflecting) wake()
@@ -276,6 +307,37 @@ export function startPond(stage: HTMLElement, still: boolean) {
   stage.dataset.pond = 'live'
   stage.dataset.lake = 'live'
   stage.dispatchEvent(new Event('pond:ready'))
+  stage.addEventListener('pond:depth', e => {
+    const { deep, x, y } = (e as CustomEvent<{ deep: boolean; x?: number; y?: number }>).detail
+    skip()
+    const t = time()
+    if (depthGoal === (deep ? 1 : 0)) return
+    depthGoal = deep ? 1 : 0
+    diveAt = t
+    // The water opens where you went in, or out.
+    if (x !== undefined && y !== undefined && !still) {
+      ring(x, y, .7)
+      lake.travellingRing(x, y, t, 1.25)
+    }
+    if (deep) {
+      const from = x ?? width / 2
+      bodies.forEach((b, i) => { b.sinkAt = t + .1 + Math.abs(bounds[i].x + bounds[i].w / 2 - from) / Math.max(width, 1) * .35 })
+      if (fish) fish.splash(fish.pose.x, fish.pose.y)
+    } else bodies.forEach((b, i) => {
+      b.sinkAt = Infinity
+      // They come back up once the water has lightened.
+      if (seen[i]) { b.entered = t + .55 + i * .12; b.broke = false }
+    })
+    wake()
+  }, {signal})
+  bottleButton?.addEventListener('click', () => {
+    const at = lake.bottleAt
+    ring(at.x, at.y, .3)
+    if (!still) lake.travellingRing(at.x, at.y, time(), .5)
+    lake.nudgeBottle(time())
+    wake()
+  }, {signal})
+  bottleButton?.addEventListener('pointerenter', () => { lake.nudgeBottle(time()); wake() }, passive)
   stage.addEventListener('pond:selfie', e => {
     const video = (e as CustomEvent<HTMLVideoElement | null>).detail
     reflecting = !!video
@@ -365,7 +427,7 @@ export function startPond(stage: HTMLElement, still: boolean) {
     shade.style.opacity = '0'
     landing.style.removeProperty('transform')
     header.style.removeProperty('opacity')
-    for (const el of [...lines, ...tiles, overline, lede]) {
+    for (const el of [...lines, ...tiles, lede, ...(overline ? [overline] : [])]) {
       el.style.removeProperty('opacity')
       el.style.removeProperty('transform')
     }

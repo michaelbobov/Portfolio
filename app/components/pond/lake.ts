@@ -5,12 +5,12 @@
 // The words stay real HTML on top; each card keeps a real link, laid exactly over
 // its slab, so clicking, focus and the video all work as before.
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DepthTexture, DoubleSide, RGBAFormat, Group,
-  LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, FrontSide, DataTexture, DepthTexture, DoubleSide, RGBAFormat, Group,
+  LatheGeometry, CylinderGeometry, Vector2, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
   NearestFilter, PerspectiveCamera, PlaneGeometry, UnsignedIntType, Scene,
   ShaderMaterial, Shape, ExtrudeGeometry, SRGBColorSpace, Texture, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
-import { waterVertex, waterFragment, floorVertex, floorFragment, glassVertex, glassFragment } from './lakeSurface'
+import { waterVertex, waterFragment, floorVertex, floorFragment, glassVertex, glassFragment, bottleVertex, bottleFragment } from './lakeSurface'
 import { SurfaceField } from './surfaceField'
 import { layoutBox, paintText } from './reflections'
 import { koiStrip, VERTICES, type Area, type FishPose } from './swimmer'
@@ -137,6 +137,18 @@ export class Lake {
   /** The opening's one straight wave: where it starts, which way it runs, how fast, how long. */
   private sweeping: { ox: number; oz: number; dx: number; dz: number; at: number; speed: number; strength: number; until: number } | null = null
   private disposables: { dispose(): void }[] = []
+  /** 0 at the surface, 1 in the deep: the water, the floor and the koi darken together. */
+  deep = 0
+  /** How much of the koi is still to be seen: it leaves into the dark. */
+  koiFade = 1
+  private bottle = new Group()
+  private bottleParts: ShaderMaterial[] = []
+  private bottleShadow!: Mesh
+  private bottleHome = { x: 0, z: 0, scale: 1, set: false }
+  private bottleBob = { y: 0, vy: 0, at: -9 }
+  /** Where the bottle is on the page, for the button laid over it. */
+  bottleAt = { x: -999, y: -999, r: 0 }
+  bottleAlpha = 1
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power', alpha: false })
@@ -195,7 +207,59 @@ export class Lake {
       }
     }
     photo.src = '/koi-top.webp'
+    this.buildBottle()
   }
+
+  // A small bottle lying in the water, half under: the glass, the paper rolled inside, the cork.
+  private buildBottle() {
+    const profile = [[0, 0], [8.6, .3], [10.6, 1.6], [11.2, 4.5], [11.2, 33], [10.7, 37], [8.6, 41.5], [5.8, 45],
+      [4.5, 47.5], [4.3, 57], [5.1, 58], [5.1, 60.6], [4.2, 61.4]].map(([r, y]) => new Vector2(r, y))
+    const part = (geometry: BufferGeometry, base: string, glass: number, order: number) => {
+      geometry.rotateZ(-Math.PI / 2)
+      geometry.translate(-31, 0, 0)
+      const material = new ShaderMaterial({ vertexShader: bottleVertex, fragmentShader: bottleFragment, transparent: true,
+        side: glass ? DoubleSide : FrontSide,
+        uniforms: { base: { value: new Color(base) }, glass: { value: glass }, alpha: { value: 1 }, deep: { value: 0 } } })
+      const mesh = new Mesh(geometry, material)
+      mesh.renderOrder = order
+      mesh.layers.set(1)
+      this.bottle.add(mesh)
+      this.bottleParts.push(material)
+      this.disposables.push(geometry, material)
+      return mesh
+    }
+    const paper = new CylinderGeometry(6.4, 6.4, 27, 24)
+    paper.translate(0, 18, 0)
+    part(paper, '#efe6d2', 0, 3)
+    const cork = new CylinderGeometry(4.1, 3.7, 9, 18)
+    cork.translate(0, 63, 0)
+    part(cork, '#9c7350', 0, 3)
+    part(new LatheGeometry(profile, 36), '#a9cfc4', 1, 4)
+    // Its soft shadow on the floor.
+    const blot = document.createElement('canvas')
+    blot.width = 128; blot.height = 64
+    const g = blot.getContext('2d')!
+    const grad = g.createRadialGradient(64, 32, 2, 64, 32, 60)
+    grad.addColorStop(0, 'rgba(40,52,64,.55)'); grad.addColorStop(1, 'rgba(40,52,64,0)')
+    g.fillStyle = grad
+    g.scale(1, .5); g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill()
+    const map = new CanvasTexture(blot)
+    const shadowMaterial = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: .5 })
+    this.bottleShadow = new Mesh(new PlaneGeometry(92, 40).rotateX(-Math.PI / 2), shadowMaterial)
+    this.bottleShadow.layers.set(1)
+    this.bottleShadow.renderOrder = 1
+    this.disposables.push(map, shadowMaterial, this.bottleShadow.geometry)
+    this.scene.add(this.bottle, this.bottleShadow)
+    this.bottle.visible = this.bottleShadow.visible = false
+  }
+
+  /** Where the bottle floats, at a page point, and how large. */
+  setBottle(x: number, y: number, scale: number) {
+    const p = this.toWorld(x, y)
+    this.bottleHome = { x: p.x, z: p.z, scale: scale * this.scaleAt(x, y), set: true }
+  }
+  /** The bottle is touched: it dips and rolls a little. */
+  nudgeBottle(time: number) { this.bottleBob.at = time }
 
   /** Lays the pond out under the page: `width` x `height` CSS pixels, looked at from above. */
   resize(width: number, height: number, anchorX: number, anchorY: number) {
@@ -251,14 +315,14 @@ export class Lake {
         topPlanes: { value: this.topPlanes }, wake: { value: [0, 0, 0, 0] },
         heights: { value: this.heights }, grid: { value: [nx, nz] },
         under: { value: this.target.texture }, bedDepth: { value: this.target.depthTexture }, clipRange: { value: [c.near, c.far] }, resolution: { value: [1, 1] },
-        page: { value: [0, 0, 1, 1] }, title: { value: null }, titleRect: { value: [0, 0, 0, 0] }, titleAlpha: { value: 1 },
+        page: { value: [0, 0, 1, 1] }, title: { value: null }, titleRect: { value: [0, 0, 0, 0] }, titleAlpha: { value: 1 }, deep: { value: 0 },
         selfie: { value: null }, selfieOn: { value: [0, 1, 0] }, anchor: { value: [0, 0] },
         cards: { value: new Array(12).fill(0) }, yaws: { value: [1, 0, 1, 0, 1, 0] },
       },
     })
     const floorMaterial = this.floor?.material ?? new ShaderMaterial({
       vertexShader: floorVertex, fragmentShader: floorFragment,
-      uniforms: { time: { value: 0 }, cards: { value: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, yaws: { value: [1, 0, 1, 0, 1, 0] },
+      uniforms: { time: { value: 0 }, deep: { value: 0 }, cards: { value: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, yaws: { value: [1, 0, 1, 0, 1, 0] },
         tint: { value: new Color('#f8f8f9') }, face0: { value: null }, face1: { value: null }, face2: { value: null } },
     })
     waterMaterial.uniforms.heights.value = this.heights
@@ -569,10 +633,18 @@ export class Lake {
       const positions = this.koi.geometry.getAttribute('position') as BufferAttribute
       positions.copyArray(fish.mesh)
       positions.needsUpdate = true
-      ;(this.koi.material as MeshBasicMaterial).opacity = .91 * fish.opacity
-      ;(this.koiShadow.material as MeshBasicMaterial).opacity = .18 * fish.opacity
-      this.water.material.uniforms.wake.value = fish.wake
+      const seen = fish.opacity * this.koiFade
+      const koi = this.koi.material as MeshBasicMaterial
+      koi.opacity = .91 * seen
+      // Lower in the dark water, the koi loses its colour before it is gone.
+      koi.color.setRGB(.953 - .62 * this.deep, .973 - .56 * this.deep, .98 - .45 * this.deep)
+      ;(this.koiShadow.material as MeshBasicMaterial).opacity = .18 * seen * (1 - this.deep)
+      this.water.material.uniforms.wake.value = this.koiFade > .05 ? fish.wake : [0, 0, 0, 0]
+      this.koi.visible = this.koiShadow.visible = seen > .005
     }
+    this.water.material.uniforms.deep.value = this.deep
+    this.floor.material.uniforms.deep.value = this.deep
+    this.floatBottle(time, k, still, sample)
 
     // The visitor's reflection fades in and out.
     const gap = this.selfieTarget - this.selfieMix
@@ -607,6 +679,37 @@ export class Lake {
     this.renderer.render(this.scene, this.camera)
     this.camera.clearViewOffset()
     return quads
+  }
+
+  private floatBottle(time: number, k: number, still: boolean, sample: (x: number, z: number) => number) {
+    const home = this.bottleHome, b = this.bottle
+    b.visible = this.bottleShadow.visible = home.set && this.bottleAlpha > .01
+    if (!b.visible) { this.bottleAt = { x: -999, y: -999, r: 0 }; return }
+    // It rides the same water as the cards: the simulated rings and the swell.
+    let level = Math.max(-12, Math.min(12, sample(home.x, home.z)))
+    if (!still) {
+      const px = (home.x * .005 + home.z * .004) + time * 1.03, pz = (home.x * -.003 + home.z * .007) - time * 1.23
+      level += Math.sin(px) * 1.05 + Math.sin(pz) * .64
+    }
+    const age = time - this.bottleBob.at
+    const dip = !still && age >= 0 && age < 3 ? -5 * Math.exp(-2.2 * age) * Math.sin(6 * age) : 0
+    this.bottleBob.vy += ((level - this.bottleBob.y) * 40 - 5 * this.bottleBob.vy) * k
+    this.bottleBob.y += this.bottleBob.vy * k
+    const s = home.scale
+    b.scale.setScalar(s)
+    b.position.set(home.x, (this.bottleBob.y + dip + 1.5) * 1, home.z)
+    // Lying at a slant, rolling slowly on its long axis and turning a little.
+    const sway = still ? 0 : Math.sin(time * .41) * .09 + Math.sin(time * .23 + 1) * .05
+    b.rotation.set(still ? 0 : Math.sin(time * .9) * .12 + dip * .03, -.42 + sway, still ? .05 : .05 + Math.sin(time * .67) * .045, 'YXZ')
+    this.bottleParts.forEach(m => { m.uniforms.alpha.value = this.bottleAlpha; m.uniforms.deep.value = this.deep })
+    this.bottleShadow.position.set(home.x + 18 * s, FLOOR + .6, home.z + 16 * s)
+    this.bottleShadow.scale.setScalar(s)
+    ;(this.bottleShadow.material as MeshBasicMaterial).opacity = .5 * this.bottleAlpha * (1 - this.deep)
+    b.updateMatrixWorld()
+    const p = b.position.clone().project(this.camera)
+    const edge = new Vector3(31 * s, 0, 0).applyMatrix4(b.matrixWorld).project(this.camera)
+    this.bottleAt = { x: (p.x + 1) / 2 * this.width, y: (1 - p.y) / 2 * this.height,
+      r: Math.hypot(edge.x - p.x, edge.y - p.y) / 2 * this.width }
   }
 
   dispose() {

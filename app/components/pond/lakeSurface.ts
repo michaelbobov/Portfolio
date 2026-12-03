@@ -113,7 +113,7 @@ uniform vec2 resolution;
 uniform vec4 page, titleRect;
 uniform vec3 selfieOn;
 uniform vec2 anchor;
-uniform float titleAlpha;
+uniform float titleAlpha, deep;
 uniform vec2 clipRange;
 varying vec3 vWorld;
 varying vec2 vSlope;
@@ -173,10 +173,17 @@ void main() {
   float filmShadow = exp(-abs(depth - 1.7) * 1.3) * smoothstep(.04, .24, length(slope));
   vec3 color = below * (1. - contact * .058 - .04 * filmShadow + ring + glint) + highlight * rimLight * .092;
   // Skylight in a shallow sheet; the narrow specular lip runs across the print.
-  color = mix(color, vec3(.72, .80, .85), film * (.055 + .115 * smoothstep(.04, .31, length(slope))));
+  // Deep down at night the sky it mirrors is a dim blue, so the crests carry the light.
+  vec3 sky = mix(vec3(.72, .80, .85), vec3(.24, .34, .5), deep);
+  color = mix(color, sky, film * (.055 + .115 * smoothstep(.04, .31, length(slope))));
   color += film * smoothstep(.13, .34, tilt) * .035;
-  color = mix(color, vec3(1.), .006 + filmEdge * (.11 + onGlass * (.08 + .32 * vLeading)));
+  color = mix(color, vec3(1.), .006 * (1. - deep) + filmEdge * (.11 + onGlass * (.08 + .32 * vLeading)) * (1. - .6 * deep));
   color += filmEdge * .013;
+  // In the deep, the surface itself is what you see: a faint sheen that brightens
+  // toward the top of the view, and every slope catching it.
+  // (Linear light: these small numbers are a clearly visible glow once encoded.)
+  float sheen = (.003 + .009 * uv.y) + .35 * glint + .07 * clamp(tilt, 0., .4);
+  color += deep * sheen * vec3(.42, .6, .9) * wet;
   color = mix(dry, color, wet);
 
   vec2 at = page.xy + vec2(gl_FragCoord.x, resolution.y - gl_FragCoord.y) * page.zw;
@@ -211,7 +218,7 @@ export const floorFragment = /* glsl */ `
 ${outlines}
 uniform vec3 tint;
 uniform sampler2D face0, face1, face2;
-uniform float time;
+uniform float time, deep;
 varying vec2 vWorld;
 
 vec2 hash2(vec2 c) {
@@ -268,6 +275,9 @@ void main() {
   vec3 bed = tint - vec3(.046, .036, .026) - vec3(.02, .016, .009) * depth;
   float light = caustics(p, t) * (1. - .85 * shade);
   vec3 color = bed * (1. - .16 * shade) + vec3(.085, .083, .078) * light - reflection;
+  // Beneath the surface: midnight blue, the light a faint net far above.
+  vec3 abyss = vec3(.0022, .0055, .016) + vec3(.0018, .0035, .009) * depth;
+  color = mix(color, abyss * (1. - .35 * shade) + vec3(.006, .013, .03) * light, deep);
   gl_FragColor = vec4(color, 1.);
   #include <colorspace_fragment>
 }`
@@ -302,5 +312,33 @@ void main() {
   vec4 ink = texture2D(artwork, uv);
   float top = smoothstep(thickness - 3.4, thickness - .1, local.y);
   gl_FragColor = vec4(mix(glass, ink.rgb, ink.a * top), alpha * uncovered);
+  #include <colorspace_fragment>
+}`
+
+// The message in a bottle: thin sea glass (its rim and highlights do the work),
+// the paper rolled inside, the cork.
+export const bottleVertex = /* glsl */ `
+varying vec3 vNormal, vView;
+void main() {
+  vec4 eye = modelViewMatrix * vec4(position, 1.);
+  vNormal = normalize(normalMatrix * normal);
+  vView = -eye.xyz;
+  gl_Position = projectionMatrix * eye;
+}`
+export const bottleFragment = /* glsl */ `
+uniform vec3 base;
+uniform float glass, alpha, deep;
+varying vec3 vNormal, vView;
+void main() {
+  vec3 n = normalize(vNormal), v = normalize(vView);
+  if (!gl_FrontFacing) n = -n;
+  vec3 l = normalize(vec3(-.35, .8, .45));
+  float diffuse = max(dot(n, l), 0.);
+  float spec = pow(max(dot(n, normalize(l + v)), 0.), 70.);
+  float rim = pow(1. - abs(dot(n, v)), 2.2);
+  vec3 c = base * (.6 + .5 * diffuse) + spec * (.35 + .65 * glass) + rim * glass * .28;
+  c *= 1. - .75 * deep;
+  float a = mix(1., .16 + .7 * rim + spec, glass);
+  gl_FragColor = vec4(c, clamp(a, 0., 1.) * alpha);
   #include <colorspace_fragment>
 }`
