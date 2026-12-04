@@ -74,17 +74,23 @@ void main() {
   }
   // The opening's single straight wave: a broad, gentle crest with a shallow
   // trough behind it. It runs onto the glass a little slower, as the rings do.
+  // With sweepB.w set, the same wave is a ring spreading from one point.
   if (sweepB.z > 0.) {
-    float along = dot(world.xz - sweepA.xy, sweepA.zw);
+    vec2 rel = world.xz - sweepA.xy;
+    float spread = length(rel);
+    bool radial = sweepB.w > .5;
+    vec2 dir = radial ? rel / max(spread, 1.) : sweepA.zw;
+    float along = radial ? spread : dot(rel, sweepA.zw);
     float front = along + 22. * (1. - exp(-inside / 76.)) - sweepB.x * sweepB.y;
     float width = front > 0. ? 52. : 88.;
     float f = front / width;
     if (f > -6. && f < 3.5) {
       float g = (front + 190.) / 70.;
-      float crest = (exp(-.5 * f * f) - .32 * exp(-.5 * g * g)) * 18. * sweepB.z * mix(1., .83, shelf);
+      float gain = 18. * sweepB.z * mix(1., .83, shelf) * (radial ? 1. / sqrt(1. + spread / 900.) : 1.);
+      float crest = (exp(-.5 * f * f) - .32 * exp(-.5 * g * g)) * gain;
       level += crest;
       vLeading = max(vLeading, smoothstep(-.32, .8, f) * smoothstep(.12, 2.3, crest));
-      vSlope += (-f / width * exp(-.5 * f * f) + .32 * g / 70. * exp(-.5 * g * g)) * 18. * sweepB.z * sweepA.zw;
+      vSlope += (-f / width * exp(-.5 * f * f) + .32 * g / 70. * exp(-.5 * g * g)) * gain * dir;
     }
   }
   // A short, directional tail wake dies with the power stroke.
@@ -108,6 +114,7 @@ void main() {
 export const waterFragment = /* glsl */ `
 ${outlines}
 uniform sampler2D under, title, selfie;
+uniform vec3 dimples[3];
 uniform highp sampler2D bedDepth;
 uniform vec2 resolution;
 uniform vec4 page, titleRect;
@@ -144,6 +151,14 @@ void main() {
   }
 
   vec2 slope = vSlope;
+  for (int i=0;i<3;i++) {
+    vec3 hit=dimples[i];
+    if (hit.z<0. || hit.z>.94) continue;
+    vec2 radial=vWorld.xz-hit.xy;
+    float r=length(radial), front=r-4.-hit.z*36.;
+    float crest=exp(-front*front*.19)-.58*exp(-(front+3.)*(front+3.)*.32);
+    slope+=radial/max(r,1.)*crest*.37*(1.-smoothstep(.2,.94,hit.z));
+  }
   float onGlass = 1. - smoothstep(-10., 0., nearest);
   float film = onGlass * smoothstep(0., 3., depth);
   // Refraction grows with the water column. Frost diffuses only submerged glass.
@@ -167,9 +182,9 @@ void main() {
   float edgeWidth = clamp(fwidth(depth) * 3.2, .75, 1.9);
   float filmEdge = (1. - smoothstep(0., edgeWidth, abs(depth - 1.2))) * smoothstep(.016, .12, length(slope));
   float proximity = exp(-abs(nearest) / 34.);
-  float ring = clamp(tilt * .27, -.035, .045) + proximity * clamp(tilt * .27, -.053, .07);
+  float ring = clamp(tilt * .47, -.075, .094) + proximity * clamp(tilt * .27, -.053, .07);
   // A narrow reflected window catches only the steep shoulder of each crest.
-  float glint = smoothstep(.08, .34, tilt) * (.015 + .034 * proximity);
+  float glint = smoothstep(.08, .34, tilt) * (.042 + .055 * proximity);
   float filmShadow = exp(-abs(depth - 1.7) * 1.3) * smoothstep(.04, .24, length(slope));
   vec3 color = below * (1. - contact * .058 - .04 * filmShadow + ring + glint) + highlight * rimLight * .092;
   // Skylight in a shallow sheet; the narrow specular lip runs across the print.
@@ -177,8 +192,16 @@ void main() {
   vec3 sky = mix(vec3(.72, .80, .85), vec3(.24, .34, .5), deep);
   color = mix(color, sky, film * (.055 + .115 * smoothstep(.04, .31, length(slope))));
   color += film * smoothstep(.13, .34, tilt) * .035;
-  color = mix(color, vec3(1.), .006 * (1. - deep) + filmEdge * (.11 + onGlass * (.08 + .32 * vLeading)) * (1. - .6 * deep));
+  color = mix(color, vec3(1.), .006 * (1. - deep) + filmEdge * (.14 + onGlass * (.14 + .35 * vLeading)) * (1. - .6 * deep));
   color += filmEdge * .013;
+  // Anything floating sits IN the water: just below the surface it is tinted and a
+  // little darker, and a thin meniscus line marks where the surface meets it.
+  float shallow = smoothstep(.4, 4., depth) * (1. - smoothstep(10., 17., depth)) * (1. - onGlass);
+  color *= mix(vec3(1.), vec3(.8, .87, .91), shallow);
+  float waterline = exp(-abs(depth - .7) * 1.7) * (1. - onGlass);
+  color *= 1. - .16 * waterline * step(-.5, depth) * (1. - step(17., depth));
+  // The crest of a passing wave catches the light in open water too.
+  color += vLeading * (1. - onGlass) * .073 * (1. - deep);
   // In the deep, the surface itself is what you see: a faint sheen that brightens
   // toward the top of the view, and every slope catching it.
   // (Linear light: these small numbers are a clearly visible glow once encoded.)
@@ -214,13 +237,18 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * world;
 }`
 
-export const floorFragment = /* glsl */ `
-${outlines}
-uniform vec3 tint;
-uniform sampler2D face0, face1, face2;
-uniform float time, deep;
+// Cache the slowly evolving light field on the pond bed. Card shadows and
+// reflections still resolve at the full artwork resolution in the floor pass.
+export const causticVertex = `
+uniform vec4 lightBounds;
 varying vec2 vWorld;
-
+void main() {
+  vWorld=mix(lightBounds.xy,lightBounds.zw,uv);
+  gl_Position=vec4(position.xy,0.,1.);
+}`
+export const causticFragment = `
+uniform float time;
+varying vec2 vWorld;
 vec2 hash2(vec2 c) {
   c = vec2(dot(c, vec2(127.1, 311.7)), dot(c, vec2(269.5, 183.3)));
   return fract(sin(c) * 43758.5453);
@@ -250,9 +278,21 @@ float caustics(vec2 p, float t) {
   return clamp(a * .7 + b * .35 + a * b * 1.6, 0., 1.6);
 }
 
+void main() { gl_FragColor=vec4(vec3(caustics(vWorld,time)*.625),1.); }
+`
+
+export const floorFragment = /* glsl */ `
+${outlines}
+uniform vec3 tint;
+uniform sampler2D face0, face1, face2;
+uniform float deep;
+uniform vec4 lightBounds;
+uniform sampler2D lightField;
+varying vec2 vWorld;
+
+
 void main() {
   vec2 p = vWorld;
-  float t = time;
   float shade = 0.;
   vec3 reflection = vec3(0.);
   for (int i = 0; i < 3; i++) {
@@ -273,7 +313,7 @@ void main() {
   // The bed: a cool pale floor that deepens slightly in broad, soft patches.
   float depth = .5 + .25 * sin(p.x * .0042 + 1.3) * sin(p.y * .0051 - .7) + .25 * sin((p.x + p.y) * .0027);
   vec3 bed = tint - vec3(.046, .036, .026) - vec3(.02, .016, .009) * depth;
-  float light = caustics(p, t) * (1. - .85 * shade);
+  float light = texture2D(lightField,(p-lightBounds.xy)/(lightBounds.zw-lightBounds.xy)).r * 1.6 * (1. - .85 * shade);
   vec3 color = bed * (1. - .16 * shade) + vec3(.085, .083, .078) * light - reflection;
   // Beneath the surface: midnight blue, the light a faint net far above.
   vec3 abyss = vec3(.0022, .0055, .016) + vec3(.0018, .0035, .009) * depth;
@@ -302,7 +342,8 @@ varying vec3 local, surfaceNormal;
 varying vec2 placed;
 void main() {
   // Behind the passing crest the card is there; ahead of it, not yet.
-  float uncovered = 1. - smoothstep(revealAt - 150., revealAt + 30., dot(placed - reveal.xy, reveal.zw));
+  float along = dot(reveal.zw, reveal.zw) > .5 ? dot(placed - reveal.xy, reveal.zw) : length(placed - reveal.xy);
+  float uncovered = 1. - smoothstep(revealAt - 150., revealAt + 30., along);
   vec2 uv = vec2(local.x, -local.z) / size + .5;
   float h = clamp(local.y / thickness, 0., 1.);
   vec3 n = normalize(surfaceNormal);
@@ -312,33 +353,5 @@ void main() {
   vec4 ink = texture2D(artwork, uv);
   float top = smoothstep(thickness - 3.4, thickness - .1, local.y);
   gl_FragColor = vec4(mix(glass, ink.rgb, ink.a * top), alpha * uncovered);
-  #include <colorspace_fragment>
-}`
-
-// The message in a bottle: thin sea glass (its rim and highlights do the work),
-// the paper rolled inside, the cork.
-export const bottleVertex = /* glsl */ `
-varying vec3 vNormal, vView;
-void main() {
-  vec4 eye = modelViewMatrix * vec4(position, 1.);
-  vNormal = normalize(normalMatrix * normal);
-  vView = -eye.xyz;
-  gl_Position = projectionMatrix * eye;
-}`
-export const bottleFragment = /* glsl */ `
-uniform vec3 base;
-uniform float glass, alpha, deep;
-varying vec3 vNormal, vView;
-void main() {
-  vec3 n = normalize(vNormal), v = normalize(vView);
-  if (!gl_FrontFacing) n = -n;
-  vec3 l = normalize(vec3(-.35, .8, .45));
-  float diffuse = max(dot(n, l), 0.);
-  float spec = pow(max(dot(n, normalize(l + v)), 0.), 70.);
-  float rim = pow(1. - abs(dot(n, v)), 2.2);
-  vec3 c = base * (.6 + .5 * diffuse) + spec * (.35 + .65 * glass) + rim * glass * .28;
-  c *= 1. - .75 * deep;
-  float a = mix(1., .16 + .7 * rim + spec, glass);
-  gl_FragColor = vec4(c, clamp(a, 0., 1.) * alpha);
   #include <colorspace_fragment>
 }`

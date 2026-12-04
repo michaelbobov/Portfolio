@@ -30,6 +30,8 @@ export default function WaterRipple() {
     <>
       <div className={styles.water} aria-hidden="true">
         <canvas className={styles.canvas} data-pond-canvas hidden />
+        {/* The deep ocean below the pond, for Experiments. */}
+        <canvas className={`${styles.canvas} ${styles.ocean}`} data-ocean />
         {/* Where the drop will land, its shadow gathers on the water as it falls. */}
         <i className={styles.shade} data-pond-shade />
         {/* The drop's reflection lives in the water, under the words. */}

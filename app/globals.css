@@ -2,8 +2,8 @@
   color-scheme: light;
   --ink: #202321;
   --subtle: #545b58;
-  --paper: #f8f8f9;
-  --paper-low: #f8f8f9;
+  --paper: #d9dfe1;
+  --paper-low: #d9dfe1;
   --outer-width: min(90%, 1536px);
   --ease-out: cubic-bezier(.2, .7, .23, 1);
   --header-h: clamp(74px, 9.5svh, 96px);
@@ -177,7 +177,7 @@ html[data-depth='deep'] .site-footer .text-link { color: #edf2f8; }
   min-height: calc(100svh - var(--header-h));
   display: flex;
   flex-direction: column;
-  transition: opacity .7s ease .45s, transform .9s var(--ease-out) .45s;
+  transition: opacity .58s ease 1.16s, transform .65s var(--ease-out) 1.16s;
 }
 .experience[data-depth='deep'] .surface {
   opacity: 0;
@@ -214,41 +214,6 @@ html[data-depth='deep'] .site-footer .text-link { color: #edf2f8; }
   .dive a:hover span { transform: translateY(3px); }
 }
 
-/* The bottle: its button lies over the 3D bottle, which pondMotion keeps it on. */
-.bottle {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 2;
-  display: none;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-}
-.experience[data-lake='live'] .bottle[data-shown='true'] { display: block; }
-.bottle-note {
-  position: absolute;
-  bottom: calc(100% - 6px);
-  left: 50%;
-  padding: 6px 12px;
-  border-radius: 20px;
-  background: rgb(255 255 255 / 86%);
-  box-shadow: 0 6px 18px -8px rgb(30 40 55 / 35%);
-  color: var(--ink);
-  font-size: .875rem;
-  white-space: nowrap;
-  opacity: 0;
-  transform: translate3d(-50%, 6px, 0);
-  transition: opacity .2s ease, transform .25s var(--ease-out);
-  pointer-events: none;
-}
-.bottle:focus-visible .bottle-note { opacity: 1; transform: translate3d(-50%, 0, 0); }
-@media (hover: hover) and (pointer: fine) {
-  .bottle:hover .bottle-note { opacity: 1; transform: translate3d(-50%, 0, 0); }
-}
 .opening {
   flex: 1 0 auto;
   display: grid;
@@ -303,7 +268,7 @@ html[data-depth='deep'] .site-footer .text-link { color: #edf2f8; }
   max-width: 36rem;
   /* Room below the name for its reflection in the water. */
   margin: clamp(34px, 6svh, 60px) auto 0;
-  color: #6f747a;
+  color: #4e565c;
   font-size: clamp(1.0625rem, .95rem + .35vw, 1.3125rem);
   line-height: 1.45;
   letter-spacing: -.014em;
@@ -377,4 +342,16 @@ html[data-depth='deep'] .site-footer .text-link { color: #edf2f8; }
   /* The work is right there below the name; MB. brings you back up from the deep. */
   .site-header nav > a[href='#work'] { display: none; }
   .site-header nav { gap: 18px; }
+}
+
+.experience[data-depth='deep'] .site-header { transition-delay: .48s; }
+.experience[data-lake='live'] .site-header { color: var(--ink); transition: color .2s ease; }
+.experience[data-lake='live'] .site-header[data-underwater] { color: #edf2f8; }
+@media (prefers-reduced-motion: reduce) {
+  .experience .surface, .experience[data-depth='deep'] .surface {
+    transform: none;
+    transition: opacity .32s ease, visibility 0s linear .32s;
+  }
+  .experience[data-depth] .site-header, .experience[data-depth]::before,
+  .site-footer, .site-footer .text-link, body { transition-duration: .32s; transition-delay: 0s; }
 }

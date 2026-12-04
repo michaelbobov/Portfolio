@@ -20,6 +20,7 @@ export default function Depths() {
       depths!.inert = !deep
       document.documentElement.dataset.depth = stage!.dataset.depth
       if (was === deep) return
+      if (moveFocus) delete stage!.dataset.depthInstant
       stage!.dispatchEvent(new CustomEvent('pond:depth', { detail: { deep, ...origin } }))
       clearTimeout(timer)
       if (!moveFocus) return
@@ -27,19 +28,26 @@ export default function Depths() {
       timer = window.setTimeout(() => {
         const target = deep ? depths!.querySelector<HTMLElement>('h2') : surface!.querySelector<HTMLElement>('[data-dive]')
         target?.focus({ preventScroll: true })
-      }, deep && !quiet ? 1100 : 0)
+      }, deep && !quiet ? 1800 : 0)
     }
 
     // Arriving at #experiments: already down there, without the dive.
-    stage.dataset.depthInstant = ''
-    apply(location.hash === '#experiments', undefined, false)
-    // The browser scrolls to the anchor; the deep begins under the header, so stay at the top.
-    if (location.hash === '#experiments') {
-      const top = () => window.scrollTo(0, 0)
-      top()
-      if (document.readyState !== 'complete') window.addEventListener('load', top, { once: true })
+    const direct = location.hash === '#experiments'
+    apply(direct, undefined, false)
+    let arrival = 0
+    function settleArrival() {
+      cancelAnimationFrame(arrival)
+      arrival = requestAnimationFrame(() => {
+        if (stage!.dataset.depthInstant === undefined || location.hash !== '#experiments') return
+        depths!.querySelector<HTMLElement>('h2')?.focus({ preventScroll: true })
+        window.scrollTo({ top: 0, behavior: 'instant' })
+      })
     }
-    requestAnimationFrame(() => requestAnimationFrame(() => { delete stage.dataset.depthInstant }))
+    if (direct) {
+      settleArrival()
+      window.addEventListener('pageshow', settleArrival, { once: true })
+      stage.addEventListener('pond:ready', settleArrival, { once: true })
+    }
 
     function where(event: MouseEvent, link: Element) {
       const r = stage!.getBoundingClientRect()
@@ -73,6 +81,9 @@ export default function Depths() {
     window.addEventListener('popstate', onPop)
     return () => {
       clearTimeout(timer)
+      cancelAnimationFrame(arrival)
+      window.removeEventListener('pageshow', settleArrival)
+      stage!.removeEventListener('pond:ready', settleArrival)
       document.removeEventListener('click', onClick)
       window.removeEventListener('popstate', onPop)
     }

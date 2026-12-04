@@ -14,6 +14,7 @@ export default function Home() {
           + ' .experience:has(#experiments:target) [data-surface-layer] { display: none; }'
           + ' .experience:has(#experiments:target) { --fg: #edf2f8; background: #07101f; }'
           + ' #experiments:target, #experiments:target * { visibility: visible !important; opacity: 1 !important; transform: none !important; }'
+          + ' #experiments:target > p[aria-hidden] { display: none; }'
           + ' #about:target { display: block; position: static; margin: 24px auto; }'}</style>
       </noscript>
       <a className="skip-link" href="#work">Skip to selected work</a>
@@ -52,10 +53,6 @@ export default function Home() {
           </div>
           <Experiments />
         </main>
-        {/* A message in a bottle, drifting in the water: it opens the letter about him. */}
-        <button type="button" className="bottle" data-bottle data-about aria-haspopup="dialog" aria-label="About me: open the message in the bottle">
-          <span className="bottle-note" aria-hidden="true">You’ve got mail.</span>
-        </button>
         <Depths />
       </Opening>
       <footer className="site-footer">

@@ -5,15 +5,13 @@
 // The words stay real HTML on top; each card keeps a real link, laid exactly over
 // its slab, so clicking, focus and the video all work as before.
 import {
-  BufferAttribute, BufferGeometry, CanvasTexture, Color, FrontSide, DataTexture, DepthTexture, DoubleSide, RGBAFormat, Group,
-  LatheGeometry, CylinderGeometry, Vector2, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial,
-  NearestFilter, PerspectiveCamera, PlaneGeometry, UnsignedIntType, Scene,
-  ShaderMaterial, Shape, ExtrudeGeometry, SRGBColorSpace, Texture, Vector3, WebGLRenderer, WebGLRenderTarget,
+  BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DepthTexture, DoubleSide, RGBAFormat, Group, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, NearestFilter, PerspectiveCamera, PlaneGeometry, UnsignedIntType, Scene, ShaderMaterial, Shape, ExtrudeGeometry, SRGBColorSpace, Texture, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from 'three'
-import { waterVertex, waterFragment, floorVertex, floorFragment, glassVertex, glassFragment, bottleVertex, bottleFragment } from './lakeSurface'
+import { waterVertex, waterFragment, floorVertex, floorFragment, causticVertex, causticFragment, glassVertex, glassFragment } from './lakeSurface'
 import { SurfaceField } from './surfaceField'
 import { layoutBox, paintText } from './reflections'
 import { koiStrip, VERTICES, type Area, type FishPose } from './swimmer'
+import { Blossom } from './blossom'
 import { paintKoi } from './koi'
 
 const FLOOR = -43
@@ -107,6 +105,13 @@ export class Lake {
   private target = new WebGLRenderTarget(1, 1)
   private water!: Mesh<PlaneGeometry, ShaderMaterial>
   private floor!: Mesh<PlaneGeometry, ShaderMaterial>
+  private lightScene = new Scene()
+  private lightField = new WebGLRenderTarget(1,1,{depthBuffer:false})
+  private lightMaterial = new ShaderMaterial({
+    vertexShader:causticVertex, fragmentShader:causticFragment, depthTest:false, depthWrite:false,
+    uniforms:{time:{value:0},lightBounds:{value:[0,0,1,1]}},
+  })
+  private lightAt = -Infinity
   private heights!: DataTexture
   private field!: SurfaceField
   private fieldDirty = true
@@ -115,6 +120,7 @@ export class Lake {
   private domain = [0, 0, 1, 1]
   private cell = 10
   private cards: Card[] = []
+  private readonly noseLift = { value: 0 }
   private koi: Mesh
   private koiShadow: Mesh
   private titleTexture: CanvasTexture | null = null
@@ -129,34 +135,33 @@ export class Lake {
   private anchor = { x: 0, y: 0 }
   private pending = 0
   private pulses: { x: number; z: number; at: number; amplitude: number }[] = []
+  private dimples = Array.from({length:3},()=>({x:0,z:0,at:-10}))
+  private readonly dimpleUniform = new Float32Array(9)
   private readonly pulsesUniform = new Float32Array(8 * 4)
   private readonly topPlanes = new Float32Array(9)
   private readonly velocity = 680
   /** Clicks on their way to each card: when the ring gets there, and from which side. */
   private kicks: { card: number; at: number; strength: number; lx: number; lz: number }[] = []
   /** The opening's one straight wave: where it starts, which way it runs, how fast, how long. */
-  private sweeping: { ox: number; oz: number; dx: number; dz: number; at: number; speed: number; strength: number; until: number } | null = null
+  private sweeping: { ox: number; oz: number; dx: number; dz: number; at: number; speed: number; strength: number; until: number; reveal: boolean } | null = null
   private disposables: { dispose(): void }[] = []
   /** 0 at the surface, 1 in the deep: the water, the floor and the koi darken together. */
   deep = 0
   /** How much of the koi is still to be seen: it leaves into the dark. */
   koiFade = 1
-  private bottle = new Group()
-  private bottleParts: ShaderMaterial[] = []
-  private bottleShadow!: Mesh
-  private bottleHome = { x: 0, z: 0, scale: 1, set: false }
-  private bottleBob = { y: 0, vy: 0, at: -9 }
-  /** Where the bottle is on the page, for the button laid over it. */
-  bottleAt = { x: -999, y: -999, r: 0 }
-  bottleAlpha = 1
+  private blossom = new Blossom()
+  private petalClear = (_x:number,_z:number)=>true
 
-  constructor(canvas: HTMLCanvasElement) {
+  constructor(canvas: HTMLCanvasElement, invalidate: () => void) {
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'low-power', alpha: false })
     this.renderer.outputColorSpace = SRGBColorSpace
-    this.renderer.setClearColor(new Color('#f6f7fa'))
+    this.renderer.setClearColor(new Color('#d9dfe1'))
     this.target.texture.colorSpace = SRGBColorSpace
     this.target.depthTexture = new DepthTexture(1, 1, UnsignedIntType)
-    this.disposables.push(this.target)
+    const lightQuad = new Mesh(new PlaneGeometry(2,2),this.lightMaterial)
+    lightQuad.frustumCulled = false
+    this.lightScene.add(lightQuad)
+    this.disposables.push(this.target,this.lightField,this.lightMaterial,lightQuad.geometry)
     this.camera.layers.enableAll()
 
     const artwork = paintKoi()
@@ -178,6 +183,17 @@ export class Lake {
       map.colorSpace = SRGBColorSpace
       const material = new MeshBasicMaterial({ map, transparent: true, depthWrite: false,
         side: DoubleSide, color: shadow ? 0x455462 : 0xf3f8fa })
+      if (!shadow) {
+        material.onBeforeCompile = shader => {
+          shader.uniforms.noseLift = this.noseLift
+          shader.vertexShader = 'uniform float noseLift;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+            #include <begin_vertex>
+            float rise = noseLift * 26. * (1. - smoothstep(.04,.84,uv.x));
+            transformed.xz += (cameraPosition.xz - position.xz) * rise / (cameraPosition.y + 26.);
+            transformed.y += rise;
+          `)
+        }
+      }
       const mesh = new Mesh(geometry, material)
       mesh.position.set(shadow ? 14 : 0, shadow ? FLOOR + .5 : KOI_DEPTH, shadow ? 12 : 0)
       mesh.frustumCulled = false
@@ -205,68 +221,61 @@ export class Lake {
         const map = (mesh.material as MeshBasicMaterial).map
         if (map) map.needsUpdate = true
       }
+      invalidate()
     }
     photo.src = '/koi-top.webp'
-    this.buildBottle()
+    this.scene.add(this.blossom.group)
   }
 
-  // A small bottle lying in the water, half under: the glass, the paper rolled inside, the cork.
-  private buildBottle() {
-    const profile = [[0, 0], [8.6, .3], [10.6, 1.6], [11.2, 4.5], [11.2, 33], [10.7, 37], [8.6, 41.5], [5.8, 45],
-      [4.5, 47.5], [4.3, 57], [5.1, 58], [5.1, 60.6], [4.2, 61.4]].map(([r, y]) => new Vector2(r, y))
-    const part = (geometry: BufferGeometry, base: string, glass: number, order: number) => {
-      geometry.rotateZ(-Math.PI / 2)
-      geometry.translate(-31, 0, 0)
-      const material = new ShaderMaterial({ vertexShader: bottleVertex, fragmentShader: bottleFragment, transparent: true,
-        side: glass ? DoubleSide : FrontSide,
-        uniforms: { base: { value: new Color(base) }, glass: { value: glass }, alpha: { value: 1 }, deep: { value: 0 } } })
-      const mesh = new Mesh(geometry, material)
-      mesh.renderOrder = order
-      mesh.layers.set(1)
-      this.bottle.add(mesh)
-      this.bottleParts.push(material)
-      this.disposables.push(geometry, material)
-      return mesh
+  /** The branch photo over a page rectangle, hanging a little above the water; its
+   * shadow falls on the floor, down and to the right, as the light comes from the upper left. */
+  setBlossom(x:number,y:number,w:number,h:number,clear:(x:number,z:number)=>boolean) {
+    const scale=this.scaleAt(x+w*.5,y+h*.5), lift=34*scale
+    const at=(dx:number,dy:number,level:number)=>[this.toWorld(x,y,level),this.toWorld(x+w,y,level),this.toWorld(x,y+h,level)]
+      .map(p=>p.add(new Vector3(dx,0,dy))) as [Vector3,Vector3,Vector3]
+    this.blossom.place(at(0,0,lift),at(16*scale,22*scale,FLOOR+1),scale)
+    this.petalClear=clear
+  }
+
+  cardRims() {
+    return this.cards.map(c=>{
+      const lx=c.width*.17, lz=-c.depth*.5-3
+      const p=new Vector3(c.group.position.x+lx*Math.cos(c.yaw)+lz*Math.sin(c.yaw),0,
+        c.group.position.z-lx*Math.sin(c.yaw)+lz*Math.cos(c.yaw)).project(this.camera)
+      const under=this.toWorld((p.x+1)*this.width/2,(1-p.y)*this.height/2,KOI_DEPTH)
+      return {x:under.x,y:under.z}
+    })
+  }
+
+  dimple(x:number,y:number,time:number){
+    const p=this.toWorld(x,y)
+    this.smallImpact(p.x,p.z,time)
+  }
+  private smallImpact(x:number,z:number,at:number){
+    this.dimples.shift()
+    this.dimples.push({x,z,at})
+    this.dropWorld(x,z,.18)
+  }
+
+  private petalWater(x:number,z:number,t:number) {
+    let level=this.field.sample(x,z)+1.05*Math.sin(x*.005+z*.004+t*1.03)+.64*Math.sin(x*-.003+z*.007-t*1.23)
+    let dx=0,dz=0
+    for(const p of this.pulses){
+      const r=Math.hypot(x-p.x,z-p.z),front=r-(t-p.at)*this.velocity
+      const width=(front>0?23:50)+Math.min(r*.012,13)
+      const wave=18*p.amplitude*Math.exp(-.5*(front/width)**2)/Math.sqrt(1+r/380)
+      level+=wave
+      dx+=wave*5*(x-p.x)/Math.max(1,r);dz+=wave*5*(z-p.z)/Math.max(1,r)
     }
-    const paper = new CylinderGeometry(6.4, 6.4, 27, 24)
-    paper.translate(0, 18, 0)
-    part(paper, '#efe6d2', 0, 3)
-    const cork = new CylinderGeometry(4.1, 3.7, 9, 18)
-    cork.translate(0, 63, 0)
-    part(cork, '#9c7350', 0, 3)
-    part(new LatheGeometry(profile, 36), '#a9cfc4', 1, 4)
-    // Its soft shadow on the floor.
-    const blot = document.createElement('canvas')
-    blot.width = 128; blot.height = 64
-    const g = blot.getContext('2d')!
-    const grad = g.createRadialGradient(64, 32, 2, 64, 32, 60)
-    grad.addColorStop(0, 'rgba(40,52,64,.55)'); grad.addColorStop(1, 'rgba(40,52,64,0)')
-    g.fillStyle = grad
-    g.scale(1, .5); g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill()
-    const map = new CanvasTexture(blot)
-    const shadowMaterial = new MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: .5 })
-    this.bottleShadow = new Mesh(new PlaneGeometry(92, 40).rotateX(-Math.PI / 2), shadowMaterial)
-    this.bottleShadow.layers.set(1)
-    this.bottleShadow.renderOrder = 1
-    this.disposables.push(map, shadowMaterial, this.bottleShadow.geometry)
-    this.scene.add(this.bottle, this.bottleShadow)
-    this.bottle.visible = this.bottleShadow.visible = false
+    return {level,dx,dz}
   }
-
-  /** Where the bottle floats, at a page point, and how large. */
-  setBottle(x: number, y: number, scale: number) {
-    const p = this.toWorld(x, y)
-    this.bottleHome = { x: p.x, z: p.z, scale: scale * this.scaleAt(x, y), set: true }
-  }
-  /** The bottle is touched: it dips and rolls a little. */
-  nudgeBottle(time: number) { this.bottleBob.at = time }
 
   /** Lays the pond out under the page: `width` x `height` CSS pixels, looked at from above. */
   resize(width: number, height: number, anchorX: number, anchorY: number) {
     this.width = width
     this.height = height
     this.anchor = { x: anchorX, y: anchorY }
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2)
+    this.dpr = Math.min(window.devicePixelRatio || 1, 1.5)
     this.renderer.setPixelRatio(this.dpr)
     this.renderer.setSize(width, height, false)
     this.target.setSize(Math.round(width * this.dpr), Math.round(height * this.dpr))
@@ -280,6 +289,12 @@ export class Lake {
     c.clearViewOffset()
     c.updateProjectionMatrix()
     c.updateMatrixWorld()
+
+    const bed = [[0,0],[width,0],[0,height],[width,height]].map(([x,y])=>ndc(c,x,y,width,height,FLOOR))
+    const bx=bed.map(p=>p.x), bz=bed.map(p=>p.z)
+    this.lightMaterial.uniforms.lightBounds.value=[Math.min(...bx)-30,Math.min(...bz)-30,Math.max(...bx)+30,Math.max(...bz)+30]
+    this.lightField.setSize(Math.ceil(width*.66),Math.ceil(height*.66))
+    this.lightAt=-Infinity
 
     // The simulated water covers everything the camera can see, with a margin.
     // Reaching well above the page too: the opening's camera starts high.
@@ -310,7 +325,7 @@ export class Lake {
     const waterMaterial = this.water?.material ?? new ShaderMaterial({
       vertexShader: waterVertex, fragmentShader: waterFragment,
       uniforms: {
-        sweepA: { value: [0, 0, 1, 0] }, sweepB: { value: [0, 0, 0, 0] },
+        dimples:{value:this.dimpleUniform}, sweepA: { value: [0, 0, 1, 0] }, sweepB: { value: [0, 0, 0, 0] },
         pulses: { value: this.pulsesUniform }, pulseCount: { value: 0 }, swellTime: { value: -1 }, waveSpeed: { value: this.velocity },
         topPlanes: { value: this.topPlanes }, wake: { value: [0, 0, 0, 0] },
         heights: { value: this.heights }, grid: { value: [nx, nz] },
@@ -322,8 +337,8 @@ export class Lake {
     })
     const floorMaterial = this.floor?.material ?? new ShaderMaterial({
       vertexShader: floorVertex, fragmentShader: floorFragment,
-      uniforms: { time: { value: 0 }, deep: { value: 0 }, cards: { value: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, yaws: { value: [1, 0, 1, 0, 1, 0] },
-        tint: { value: new Color('#f8f8f9') }, face0: { value: null }, face1: { value: null }, face2: { value: null } },
+      uniforms: { lightBounds:this.lightMaterial.uniforms.lightBounds, lightField:{value:this.lightField.texture}, deep: { value: 0 }, cards: { value: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, yaws: { value: [1, 0, 1, 0, 1, 0] },
+        tint: { value: new Color('#dfe2e3') }, face0: { value: null }, face1: { value: null }, face2: { value: null } },
     })
     waterMaterial.uniforms.heights.value = this.heights
     waterMaterial.uniforms.grid.value = [nx, nz]
@@ -339,6 +354,12 @@ export class Lake {
     if (!this.disposables.includes(waterMaterial)) this.disposables.push(waterMaterial, floorMaterial)
   }
 
+  /** The page point over a world point on the plane at the koi's depth. */
+  koiOnPage(x: number, z: number) {
+    this.camera.clearViewOffset()
+    const p = new Vector3(x, KOI_DEPTH, z).project(this.camera)
+    return { x: (p.x + 1) / 2 * this.width, y: (1 - p.y) / 2 * this.height }
+  }
   /** Where on the water a page pixel is. */
   toWorld(x: number, y: number, level = 0) {
     this.camera.clearViewOffset()
@@ -395,7 +416,7 @@ export class Lake {
     // It runs until it has left the far side of the view.
     const far = Math.max(...[[0, 0], [this.width, 0], [0, this.height], [this.width, this.height]]
       .map(([x, y]) => { const p = this.toWorld(x, y); return (p.x - o.x) * dx + (p.z - o.z) * dz }))
-    this.sweeping = { ox: o.x, oz: o.z, dx, dz, at, speed, strength, until: at + (far + 260) / speed }
+    this.sweeping = { ox: o.x, oz: o.z, dx, dz, at, speed, strength, until: at + (far + 260) / speed, reveal: true }
     return this.cards.map((c, i) => {
       const cos = Math.cos(c.yaw), sin = Math.sin(c.yaw)
       // The wave's direction in the card's own frame; it comes from the opposite side.
@@ -404,6 +425,27 @@ export class Lake {
       const along = (c.group.position.x - o.x) * dx + (c.group.position.z - o.z) * dz - reach
       const arrive = at + Math.max(0, along) / speed
       this.kicks.push({ card: i, at: arrive, strength: Math.min(1, strength) * .9, lx: -lx, lz: -lz })
+      return arrive
+    })
+  }
+  /** The opening as one ring: from a page point it spreads out over the whole pond,
+   * and each card comes up as the ring reaches its nearest edge. Returns those times. */
+  sweepRing(fromX: number, fromY: number, at: number, pxPerSecond: number, strength: number, reveal = true) {
+    const o = this.toWorld(fromX, fromY)
+    const speed = pxPerSecond * this.scaleAt(fromX, fromY)
+    const far = Math.max(...[[0, 0], [this.width, 0], [0, this.height], [this.width, this.height]]
+      .map(([x, y]) => { const p = this.toWorld(x, y); return Math.hypot(p.x - o.x, p.z - o.z) }))
+    this.sweeping = { ox: o.x, oz: o.z, dx: 0, dz: 0, at, speed, strength, until: at + (far + 260) / speed, reveal }
+    return this.cards.map((c, i) => {
+      const dx = o.x - c.group.position.x, dz = o.z - c.group.position.z
+      const cos = Math.cos(c.yaw), sin = Math.sin(c.yaw)
+      const lx = dx * cos - dz * sin, lz = dx * sin + dz * cos
+      const radius = Math.min(25, c.width * .07)
+      const qx = Math.abs(lx) - c.width / 2 + radius, qz = Math.abs(lz) - c.depth / 2 + radius
+      const distance = Math.max(0, Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(0, Math.max(qx, qz)) - radius)
+      const arrive = at + distance / speed
+      const len = Math.hypot(lx, lz) || 1
+      this.kicks.push({ card: i, at: arrive, strength: Math.min(1, strength) * .9, lx: lx / len, lz: lz / len })
       return arrive
     })
   }
@@ -548,13 +590,13 @@ export class Lake {
     this.water.material.uniforms.pulseCount.value = this.pulses.length
     const sw = this.sweeping
     if (sw && (still || time > sw.until)) this.sweeping = null
-    const front = this.sweeping ? (time - sw!.at) * sw!.speed : 1e9
+    const front = this.sweeping && sw!.reveal ? (time - sw!.at) * sw!.speed : 1e9
     if (this.sweeping) {
       // Swells in over its first fifth of a second, fades as it leaves the view.
       const age = time - sw!.at, left = sw!.until - time
       const swell = Math.min(1, Math.max(0, age / .2)) * Math.min(1, left / .5)
       this.water.material.uniforms.sweepA.value = [sw!.ox, sw!.oz, sw!.dx, sw!.dz]
-      this.water.material.uniforms.sweepB.value = [age, sw!.speed, sw!.strength * swell, 0]
+      this.water.material.uniforms.sweepB.value = [age, sw!.speed, sw!.strength * swell, sw!.dx || sw!.dz ? 0 : 1]
     } else this.water.material.uniforms.sweepB.value = [0, 0, 0, 0]
     const sample = (x: number, z: number) => this.field.sample(x, z)
     const quads: number[][] = []
@@ -608,7 +650,7 @@ export class Lake {
       g.visible = s.alpha > .01
       card.slab.material.uniforms.alpha.value = s.alpha
       // The wave uncovers the card as its crest crosses it.
-      card.slab.material.uniforms.reveal.value = sw ? [sw.ox, sw.oz, sw.dx, sw.dz] : [0, 0, 1, 0]
+      card.slab.material.uniforms.reveal.value = sw && sw.reveal ? [sw.ox, sw.oz, sw.dx, sw.dz] : [0, 0, 1, 0]
       card.slab.material.uniforms.revealAt.value = front
       card.slab.material.transparent = s.alpha < .999 || front < 1e8
       g.updateMatrixWorld()
@@ -633,18 +675,26 @@ export class Lake {
       const positions = this.koi.geometry.getAttribute('position') as BufferAttribute
       positions.copyArray(fish.mesh)
       positions.needsUpdate = true
-      const seen = fish.opacity * this.koiFade
+      this.noseLift.value = fish.noseLift
+      // Diving, it goes down toward the floor: smaller, bluer, fainter, meeting its shadow.
+      const sink = fish.sink * fish.sink * (3 - 2 * fish.sink)
+      this.koi.position.y = KOI_DEPTH - 15 * sink
+      this.koiShadow.position.set(14 * (1 - sink), FLOOR + .5, 12 * (1 - sink))
+      const seen = fish.opacity * this.koiFade * (1 - .9 * sink)
       const koi = this.koi.material as MeshBasicMaterial
       koi.opacity = .91 * seen
       // Lower in the dark water, the koi loses its colour before it is gone.
-      koi.color.setRGB(.953 - .62 * this.deep, .973 - .56 * this.deep, .98 - .45 * this.deep)
-      ;(this.koiShadow.material as MeshBasicMaterial).opacity = .18 * seen * (1 - this.deep)
-      this.water.material.uniforms.wake.value = this.koiFade > .05 ? fish.wake : [0, 0, 0, 0]
+      const dim = Math.min(1, this.deep + .55 * sink)
+      koi.color.setRGB(.953 - .62 * dim, .973 - .56 * dim, .98 - .45 * dim)
+      ;(this.koiShadow.material as MeshBasicMaterial).opacity = .18 * fish.opacity * this.koiFade * (1 - this.deep) * (1 - .6 * sink)
+      this.water.material.uniforms.wake.value = this.koiFade > .05 && sink < .5 ? fish.wake : [0, 0, 0, 0]
       this.koi.visible = this.koiShadow.visible = seen > .005
     }
     this.water.material.uniforms.deep.value = this.deep
     this.floor.material.uniforms.deep.value = this.deep
-    this.floatBottle(time, k, still, sample)
+    this.blossom.update(time, Math.min(dt,.1), this.deep, still,
+      (x,z)=>this.petalWater(x,z,time), this.petalClear, (x,z)=>this.smallImpact(x,z,time))
+    this.dimples.forEach((p,i)=>this.dimpleUniform.set([p.x,p.z,still?-1:time-p.at],i*3))
 
     // The visitor's reflection fades in and out.
     const gap = this.selfieTarget - this.selfieMix
@@ -664,7 +714,13 @@ export class Lake {
     if (z !== 1 || x || y) this.camera.setViewOffset(this.width, this.height, ox, oy, this.width / z, this.height / z)
     this.camera.updateProjectionMatrix()
     // Under reduced motion the light holds still, like a photograph of the pool.
-    this.floor.material.uniforms.time.value = still ? 12 : time
+    if (time-this.lightAt>=1/30) {
+      this.lightAt=time
+      this.lightMaterial.uniforms.time.value=still?12:time
+      this.camera.layers.set(0)
+      this.renderer.setRenderTarget(this.lightField)
+      this.renderer.render(this.lightScene,this.camera)
+    }
     u.resolution.value = [this.width * this.dpr, this.height * this.dpr]
     u.page.value = [ox, oy, 1 / (this.dpr * z), 1 / (this.dpr * z)]
 
@@ -677,39 +733,16 @@ export class Lake {
     this.renderer.setRenderTarget(null)
     this.camera.layers.set(2)
     this.renderer.render(this.scene, this.camera)
+    // The branch hangs in the air and the petals lie on the water: both over the surface.
+    if (this.blossom.group.visible) {
+      this.camera.layers.set(3)
+      const clear = this.renderer.autoClear
+      this.renderer.autoClear = false
+      this.renderer.render(this.scene, this.camera)
+      this.renderer.autoClear = clear
+    }
     this.camera.clearViewOffset()
     return quads
-  }
-
-  private floatBottle(time: number, k: number, still: boolean, sample: (x: number, z: number) => number) {
-    const home = this.bottleHome, b = this.bottle
-    b.visible = this.bottleShadow.visible = home.set && this.bottleAlpha > .01
-    if (!b.visible) { this.bottleAt = { x: -999, y: -999, r: 0 }; return }
-    // It rides the same water as the cards: the simulated rings and the swell.
-    let level = Math.max(-12, Math.min(12, sample(home.x, home.z)))
-    if (!still) {
-      const px = (home.x * .005 + home.z * .004) + time * 1.03, pz = (home.x * -.003 + home.z * .007) - time * 1.23
-      level += Math.sin(px) * 1.05 + Math.sin(pz) * .64
-    }
-    const age = time - this.bottleBob.at
-    const dip = !still && age >= 0 && age < 3 ? -5 * Math.exp(-2.2 * age) * Math.sin(6 * age) : 0
-    this.bottleBob.vy += ((level - this.bottleBob.y) * 40 - 5 * this.bottleBob.vy) * k
-    this.bottleBob.y += this.bottleBob.vy * k
-    const s = home.scale
-    b.scale.setScalar(s)
-    b.position.set(home.x, (this.bottleBob.y + dip + 1.5) * 1, home.z)
-    // Lying at a slant, rolling slowly on its long axis and turning a little.
-    const sway = still ? 0 : Math.sin(time * .41) * .09 + Math.sin(time * .23 + 1) * .05
-    b.rotation.set(still ? 0 : Math.sin(time * .9) * .12 + dip * .03, -.42 + sway, still ? .05 : .05 + Math.sin(time * .67) * .045, 'YXZ')
-    this.bottleParts.forEach(m => { m.uniforms.alpha.value = this.bottleAlpha; m.uniforms.deep.value = this.deep })
-    this.bottleShadow.position.set(home.x + 18 * s, FLOOR + .6, home.z + 16 * s)
-    this.bottleShadow.scale.setScalar(s)
-    ;(this.bottleShadow.material as MeshBasicMaterial).opacity = .5 * this.bottleAlpha * (1 - this.deep)
-    b.updateMatrixWorld()
-    const p = b.position.clone().project(this.camera)
-    const edge = new Vector3(31 * s, 0, 0).applyMatrix4(b.matrixWorld).project(this.camera)
-    this.bottleAt = { x: (p.x + 1) / 2 * this.width, y: (1 - p.y) / 2 * this.height,
-      r: Math.hypot(edge.x - p.x, edge.y - p.y) / 2 * this.width }
   }
 
   dispose() {
@@ -723,6 +756,7 @@ export class Lake {
     this.titleTexture?.dispose()
     this.selfieTexture?.dispose()
     this.disposables.forEach(d => d.dispose())
+    this.blossom.dispose()
     this.renderer.dispose()
   }
 }

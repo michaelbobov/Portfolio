@@ -44,3 +44,9 @@
   filter: blur(1.4px);
 }
 
+
+.ocean { opacity: 0; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ocean { transition: opacity .32s ease; }
+}

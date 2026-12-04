@@ -5,6 +5,11 @@ import { useEffect, useRef, type ReactNode } from 'react'
 // Begin before hydration. A slow or failed bundle releases all of the real HTML.
 const prepare = `(() => {
   const stage = document.currentScript.parentElement;
+  if (location.hash === '#experiments') {
+    stage.dataset.depth = document.documentElement.dataset.depth = 'deep';
+    stage.dataset.depthInstant = '';
+    return;
+  }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) { stage.dataset.intro = 'quiet'; return; }
   if (location.hash || window.scrollY || document.hidden) return;
   const events = new AbortController();
